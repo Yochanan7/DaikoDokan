@@ -1,0 +1,30 @@
+
+{% extends 'accounts/base.html' %}
+
+{% block title %}Dashboard | Daiko Dokan{% endblock %}
+
+{% block content %}
+
+<div class="auth-container">
+    <div class="auth-card">
+
+        <div class="brand">Daiko Dokan</div>
+
+        <h1>Welcome, {{ user.username }}!</h1>
+
+        <p class="subtitle">
+            You have successfully signed in.
+        </p>
+
+        <form method="POST" action="{% url 'logout' %}">
+            {% csrf_token %}
+
+            <button type="submit" class="btn">
+                Sign out
+            </button>
+        </form>
+
+    </div>
+</div>
+
+{% endblock %}

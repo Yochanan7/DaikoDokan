@@ -41,7 +41,9 @@ INSTALLED_APPS = [
     "django.contrib.messages",
     "django.contrib.staticfiles",
     "rest_framework",
+
     "sales",
+    'accounts',
 ]
 
 MIDDLEWARE = [
@@ -136,6 +138,6 @@ REST_FRAMEWORK = {
     ],
 }
 
-LOGIN_REDIRECT_URL = '/api/products/'
-LOGOUT_REDIRECT_URL = '/api-auth/login/'
-
+LOGIN_URL = 'login'
+LOGIN_REDIRECT_URL = 'dashboard'
+LOGOUT_REDIRECT_URL = 'login'
