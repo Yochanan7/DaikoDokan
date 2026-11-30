@@ -1,12 +1,26 @@
 from django.urls import path
-from .views import ShopListView, ProductListView, SaleListView, SaleItemListView
-from .views import AnalyticsSummaryView
+
+from .views import (
+    ShopListView,
+    ShopDetailView,
+    ProductListView,
+    ProductDetailView,
+    SaleListView,
+    SaleDetailView,
+    SaleItemListView,
+    SaleItemDetailView,
+    AnalyticsSummaryView,
+)
 
 urlpatterns = [
     path("shops/", ShopListView.as_view(), name="shop-list"),
+    path("shops/<int:pk>/", ShopDetailView.as_view(), name="shop-detail"),
     path("products/", ProductListView.as_view(), name="product-list"),
+    path("products/<int:pk>/", ProductDetailView.as_view(), name="product-detail"),
     path("sales/", SaleListView.as_view(), name="sale-list"),
+    path("sales/<int:pk>/", SaleDetailView.as_view(), name="sale-detail"),
     path("sale-items/", SaleItemListView.as_view(), name="saleitem-list"),
+    path("sale-items/<int:pk>/", SaleItemDetailView.as_view(), name="saleitem-detail"),
     path(
         "analytics/summary/",
         AnalyticsSummaryView.as_view(),
