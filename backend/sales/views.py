@@ -12,6 +12,7 @@ from .serializers import (
     SaleSerializer,
     SaleItemSerializer,
     SaleFilterSerializer,
+    SaleCreateSerializer,
 )
 
 from .analytics import (
@@ -85,7 +86,24 @@ class ProductDetailView(ProductListView, generics.RetrieveUpdateAPIView):
 
 
 # SALES API
-class SaleListView(generics.ListAPIView):
+class SaleListView(generics.ListCreateAPIView):
+
+    def get_serializer_class(self):
+        if self.request.method == "POST":
+            return SaleCreateSerializer
+
+        return SaleSerializer
+
+    def create(self, request, *args, **kwargs):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        sale = serializer.save()
+
+        return Response(
+            SaleSerializer(sale).data,
+            status=201,
+        )
+
     serializer_class = SaleSerializer
     permission_classes = [IsAuthenticated, IsShopOwnerOrAdmin]
 
@@ -120,6 +138,7 @@ class SaleListView(generics.ListAPIView):
 
 
 class SaleDetailView(SaleListView, generics.RetrieveAPIView):
+    http_method_names = ["get", "head", "options"]
     filter_backends = []
 
     def filter_queryset(self, queryset):
