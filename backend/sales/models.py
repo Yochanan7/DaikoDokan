@@ -1,6 +1,7 @@
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.conf import settings
+from django.utils import timezone
 
 
 class Shop(models.Model):
@@ -37,7 +38,21 @@ class Product(models.Model):
 class Sale(models.Model):
     shop = models.ForeignKey(Shop, on_delete=models.CASCADE, related_name="sales")
 
-    sold_at = models.DateTimeField(auto_now_add=True)
+    sold_at = models.DateTimeField(default=timezone.now)
+
+    external_reference = models.CharField(
+        max_length=100,
+        null=True,
+        blank=True,
+    )
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["shop", "external_reference"],
+                name="unique_shop_sale_reference",
+            ),
+        ]
 
     def __str__(self):
         return f"Sale #{self.id}"

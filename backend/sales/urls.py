@@ -6,6 +6,7 @@ from .views import (
     ProductListView,
     ProductDetailView,
     SaleListView,
+    SaleCSVImportView,
     SaleDetailView,
     SaleItemListView,
     SaleItemDetailView,
@@ -13,6 +14,11 @@ from .views import (
 )
 
 urlpatterns = [
+    path(
+        "sales/import/",
+        SaleCSVImportView.as_view(),
+        name="sale-csv-import",
+    ),
     path("shops/", ShopListView.as_view(), name="shop-list"),
     path("shops/<int:pk>/", ShopDetailView.as_view(), name="shop-detail"),
     path("products/", ProductListView.as_view(), name="product-list"),

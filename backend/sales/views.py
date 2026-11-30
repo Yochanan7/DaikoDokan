@@ -185,3 +185,41 @@ class AnalyticsSummaryView(APIView):
                 "daily_revenue": get_daily_revenue(owner),
             }
         )
+
+
+from rest_framework.parsers import MultiPartParser
+from .serializers import SaleCSVImportSerializer
+from .importers import import_sales_csv, CSVImportError
+
+
+class SaleCSVImportView(APIView):
+
+    permission_classes = [
+        IsAuthenticated,
+        IsShopOwnerOrAdmin,
+    ]
+
+    parser_classes = [MultiPartParser]
+
+    def post(self, request):
+
+        serializer = SaleCSVImportSerializer(
+            data=request.data
+        )
+
+        serializer.is_valid(raise_exception=True)
+
+        try:
+            result = import_sales_csv(
+                user=request.user,
+                shop_id=serializer.validated_data["shop"],
+                uploaded_file=serializer.validated_data["file"],
+            )
+
+        except CSVImportError as exc:
+            return Response(
+                {"error": str(exc)},
+                status=400,
+            )
+
+        return Response(result, status=201)

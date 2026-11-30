@@ -1,4 +1,5 @@
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Group
 from rest_framework.test import APITestCase
 from rest_framework import status
 from .models import Shop, Product, Sale, SaleItem
@@ -16,6 +17,13 @@ class ProductAPITest(APITestCase):
         self.owner2 = User.objects.create_user(
             username="owner2", password="testpass123"
         )
+
+        group, _ = Group.objects.get_or_create(
+            name="Shop Owner"
+        )
+
+        self.owner1.groups.add(group)
+        self.owner2.groups.add(group)
 
         self.shop1 = Shop.objects.create(
             owner=self.owner1, name="Ram Store", address="Itahari"
@@ -62,6 +70,13 @@ class OwnershipAPITest(APITestCase):
         self.owner2 = User.objects.create_user(
             username="owner2", password="testpass123"
         )
+
+        group, _ = Group.objects.get_or_create(
+            name="Shop Owner"
+        )
+
+        self.owner1.groups.add(group)
+        self.owner2.groups.add(group)
 
         self.shop1 = Shop.objects.create(
             owner=self.owner1, name="Ram Store", address="Itahari"

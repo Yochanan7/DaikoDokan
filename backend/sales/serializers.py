@@ -195,3 +195,24 @@ class SaleCreateSerializer(serializers.Serializer):
 
         except ValidationError as exc:
             raise serializers.ValidationError(exc.messages)
+
+
+class SaleCSVImportSerializer(serializers.Serializer):
+    shop = serializers.IntegerField(
+        min_value=1,
+        max_value=9223372036854775807,
+    )
+    file = serializers.FileField()
+
+    def validate_file(self, value):
+        if not value.name.lower().endswith(".csv"):
+            raise serializers.ValidationError(
+                "Only CSV files are allowed."
+            )
+
+        if value.size > 1024 * 1024:
+            raise serializers.ValidationError(
+                "File exceeds 1 MB."
+            )
+
+        return value
