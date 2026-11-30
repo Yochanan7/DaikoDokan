@@ -13,12 +13,16 @@ from .serializers import (
     SaleItemSerializer,
     SaleFilterSerializer,
     SaleCreateSerializer,
+    AnalyticsFilterSerializer,
 )
 
 from .analytics import (
     get_sales_summary,
     get_product_ranking,
     get_daily_revenue,
+    get_product_performance,
+    get_period_sales,
+    get_period_comparison,
 )
 
 from .permissions import IsShopOwnerOrAdmin
@@ -171,20 +175,43 @@ class SaleItemDetailView(SaleItemListView, generics.RetrieveAPIView):
         return self.retrieve(request, *args, **kwargs)
 
 
-# ANALYTICS API
+# Provide business analytics through a protected API
+# without exposing another shop owner's financial data.
 class AnalyticsSummaryView(APIView):
-    permission_classes = [IsAuthenticated, IsShopOwnerOrAdmin]
+    permission_classes = [
+        IsAuthenticated,
+        IsShopOwnerOrAdmin,
+    ]
 
     def get(self, request):
         owner = request.user
 
-        return Response(
-            {
-                "summary": get_sales_summary(owner),
-                "product_ranking": get_product_ranking(owner),
-                "daily_revenue": get_daily_revenue(owner),
-            }
-        )
+        # Validate incoming filters to prevent invalid
+        # dates and product identifiers from reaching the engine.
+        validator = AnalyticsFilterSerializer(data=request.query_params)
+        validator.is_valid(raise_exception=True)
+        filters = validator.validated_data
+
+        # Build the analytics response while preserving
+        # compatibility with existing API consumers.
+        result = {
+            "summary": get_sales_summary(owner, **filters),
+            "product_ranking": get_product_ranking(owner, **filters),
+            "daily_revenue": get_daily_revenue(owner, **filters),
+            "product_performance": get_product_performance(owner, **filters),
+            "daily_sales": get_period_sales(owner, "daily", **filters),
+            "weekly_sales": get_period_sales(owner, "weekly", **filters),
+            "monthly_sales": get_period_sales(owner, "monthly", **filters),
+        }
+
+        # Only compare periods when both dates are supplied,
+        # because a fair comparison requires a defined duration.
+        result["comparison"] = None
+
+        if "start_date" in filters and "end_date" in filters:
+            result["comparison"] = get_period_comparison(owner, **filters)
+
+        return Response(result)
 
 
 from rest_framework.parsers import MultiPartParser
@@ -203,9 +230,7 @@ class SaleCSVImportView(APIView):
 
     def post(self, request):
 
-        serializer = SaleCSVImportSerializer(
-            data=request.data
-        )
+        serializer = SaleCSVImportSerializer(data=request.data)
 
         serializer.is_valid(raise_exception=True)
 
