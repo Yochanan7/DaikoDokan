@@ -38,6 +38,13 @@
                 <input type="hidden" name="next" value="{{ next }}">
             {% endif %}
 
+
+            <div class="forgot-password">
+                <a href="{% url 'password_reset' %}">
+                    Forgot password?
+                </a>
+            </div>
+
             <button type="submit" class="btn">
                 Sign in
             </button>

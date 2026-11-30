@@ -1,30 +1,26 @@
-
 {% extends 'accounts/base.html' %}
 
-{% block title %}Dashboard | Daiko Dokan{% endblock %}
+{% block title %}
+  Dashboard | Daiko Dokan
+{% endblock %}
 
 {% block content %}
-
-<div class="auth-container">
+  <div class="auth-container">
     <div class="auth-card">
+      <div class="brand">Daiko Dokan</div>
 
-        <div class="brand">Daiko Dokan</div>
+      <h1>Welcome, {{ user.username }}!</h1>
+      <div class="role-badge">{{ role }}</div>
 
-        <h1>Welcome, {{ user.username }}!</h1>
+      <p class="subtitle">You have successfully signed in.</p>
+      <p>
+        <a href="{% url 'password_change' %}" class="btn-secondary">Change Password</a>
+      </p>
+      <form method="POST" action="{% url 'logout' %}">
+        {% csrf_token %}
 
-        <p class="subtitle">
-            You have successfully signed in.
-        </p>
-
-        <form method="POST" action="{% url 'logout' %}">
-            {% csrf_token %}
-
-            <button type="submit" class="btn">
-                Sign out
-            </button>
-        </form>
-
+        <button type="submit" class="btn">Sign out</button>
+      </form>
     </div>
-</div>
-
+  </div>
 {% endblock %}

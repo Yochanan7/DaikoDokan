@@ -144,6 +144,100 @@ a {
     line-height: 1.5;
 }
 
+.btn-secondary {
+    display: block;
+    width: 100%;
+    padding: 12px;
+    margin-bottom: 12px;
+    border: 1px solid #111;
+    border-radius: 8px;
+    background: #fff;
+    color: #111;
+    text-align: center;
+    text-decoration: none;
+    font-weight: 600;
+    box-sizing: border-box;
+    transition: background 0.2s ease;
+}
+
+.btn-secondary:hover {
+    background: #eeeeee;
+}
+
+.password-field {
+    margin-bottom: 20px;
+}
+
+.password-field label {
+    display: block;
+    margin-bottom: 8px;
+    font-weight: 600;
+    font-size: 13px;
+}
+
+.password-field .help-text {
+    font-size: 12px;
+    color: #777;
+    line-height: 1.6;
+    margin-top: 8px;
+}
+
+.password-field .help-text ul {
+    padding-left: 16px;
+}
+
+.password-back {
+    margin-top: 12px;
+    margin-bottom: 0;
+}
+
+.success-card {
+    text-align: center;
+}
+
+.success-icon {
+    width: 64px;
+    height: 64px;
+    margin: 24px auto;
+    border: 2px solid #111;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 30px;
+    color: #111;
+}
+
+.success-card .subtitle {
+    line-height: 1.7;
+    margin: 12px 0 28px;
+}
+
+.success-button {
+    display: block;
+    width: 100%;
+    text-decoration: none;
+    text-align: center;
+    box-sizing: border-box;
+    color: #fff;
+}
+
+.success-button:hover {
+    color: #fff;
+}
+
+.role-badge {
+    display: inline-block;
+    padding: 6px 12px;
+    margin: 10px 0 16px;
+    border: 1px solid #ddd;
+    border-radius: 20px;
+    background: #f5f5f5;
+    color: #333;
+    font-size: 12px;
+    font-weight: 600;
+}
+
 /* Mobile responsiveness */
 
 @media (max-width: 480px) {
@@ -154,4 +248,20 @@ a {
     h1 {
         font-size: 28px;
     }
+}
+
+
+.forgot-password {
+    text-align: right;
+    margin: 8px 0 20px;
+}
+
+.forgot-password a {
+    color: #333;
+    font-size: 13px;
+    text-decoration: none;
+}
+
+.forgot-password a:hover {
+    text-decoration: underline;
 }
