@@ -11,6 +11,7 @@ from .views import (
     SaleItemListView,
     SaleItemDetailView,
     AnalyticsSummaryView,
+    BusinessStoryView,
 )
 
 urlpatterns = [
@@ -31,5 +32,12 @@ urlpatterns = [
         "analytics/summary/",
         AnalyticsSummaryView.as_view(),
         name="analytics-summary",
+    ),
+    # Provide a dedicated endpoint for business insights
+    # without changing the existing analytics API.
+    path(
+        "analytics/stories/",
+        BusinessStoryView.as_view(),
+        name="business-stories",
     ),
 ]

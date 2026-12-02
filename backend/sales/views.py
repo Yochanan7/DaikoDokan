@@ -27,6 +27,8 @@ from .analytics import (
 
 from .permissions import IsShopOwnerOrAdmin
 
+from.storytelling import get_business_stories
+
 
 # SHOP API
 class ShopListView(generics.ListCreateAPIView):
@@ -248,3 +250,31 @@ class SaleCSVImportView(APIView):
             )
 
         return Response(result, status=201)
+
+# Expose business stories through a protected endpoint
+# while preserving authentication and role-based access.
+class BusinessStoryView(APIView):
+
+    permission_classes = [
+        IsAuthenticated,
+        IsShopOwnerOrAdmin,
+    ]
+
+    def get(self, request):
+
+        # Reuse existing validation to reject invalid
+        # dates and product filters.
+        validator = AnalyticsFilterSerializer(
+            data=request.query_params
+        )
+
+        validator.is_valid(raise_exception=True)
+
+        # Use the authenticated user rather than accepting
+        # an owner identifier from the client.
+        stories = get_business_stories(
+            request.user,
+            **validator.validated_data,
+        )
+
+        return Response(stories)
