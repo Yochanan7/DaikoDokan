@@ -1,5 +1,14 @@
 from rest_framework import serializers
-from .models import Shop, Product, Sale, SaleItem
+from .models import (
+    Shop,
+    Product,
+    Sale,
+    SaleItem,
+    InventoryMovement,
+)
+
+from .inventory import deduct_stock, MAX_STOCK_QUANTITY
+
 
 class ShopSerializer(serializers.ModelSerializer):
     class Meta:
@@ -8,13 +17,21 @@ class ShopSerializer(serializers.ModelSerializer):
 
 
 class ProductSerializer(serializers.ModelSerializer):
-    price = serializers.DecimalField(max_digits=10, decimal_places=2, min_value=0)
+
+    price = serializers.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        min_value=0,
+    )
 
     class Meta:
         model = Product
         fields = ["id", "shop", "name", "price"]
 
+    # Restrict shop selection to authorized owners
+    # so products cannot be assigned to another business.
     def get_fields(self):
+
         fields = super().get_fields()
         request = self.context.get("request")
 
@@ -26,7 +43,10 @@ class ProductSerializer(serializers.ModelSerializer):
 
         return fields
 
+    # Prevent existing products from being transferred
+    # to another shop, which would corrupt ownership.
     def validate_shop(self, value):
+
         if self.instance is not None:
             if value.pk != self.instance.shop_id:
                 raise serializers.ValidationError(
@@ -34,6 +54,27 @@ class ProductSerializer(serializers.ModelSerializer):
                 )
 
         return value
+
+    # Update only permitted product details so stale
+    # objects cannot overwrite newer inventory balances.
+    def update(self, instance, validated_data):
+
+        updated_fields = []
+
+        for field in ("name", "price"):
+
+            if field in validated_data:
+                setattr(instance, field, validated_data[field])
+                updated_fields.append(field)
+
+        if updated_fields:
+            instance.save(update_fields=updated_fields)
+
+        # Retrieve the latest database values instead
+        # of returning outdated inventory information.
+        instance.refresh_from_db()
+
+        return instance
 
 
 class SaleSerializer(serializers.ModelSerializer):
@@ -90,9 +131,7 @@ class SaleItemInputSerializer(serializers.Serializer):
 
 
 class SaleCreateSerializer(serializers.Serializer):
-    shop = serializers.PrimaryKeyRelatedField(
-        queryset=Shop.objects.none()
-    )
+    shop = serializers.PrimaryKeyRelatedField(queryset=Shop.objects.none())
     items = SaleItemInputSerializer(
         many=True,
         allow_empty=False,
@@ -107,9 +146,7 @@ class SaleCreateSerializer(serializers.Serializer):
             if request.user.is_superuser:
                 fields["shop"].queryset = Shop.objects.all()
             else:
-                fields["shop"].queryset = Shop.objects.filter(
-                    owner=request.user
-                )
+                fields["shop"].queryset = Shop.objects.filter(owner=request.user)
 
         return fields
 
@@ -121,9 +158,9 @@ class SaleCreateSerializer(serializers.Serializer):
             product_id = item["product"]
 
             if product_id in product_ids:
-                raise serializers.ValidationError({
-                    "items": "Duplicate products are not allowed."
-                })
+                raise serializers.ValidationError(
+                    {"items": "Duplicate products are not allowed."}
+                )
 
             product_ids.add(product_id)
 
@@ -135,9 +172,9 @@ class SaleCreateSerializer(serializers.Serializer):
         )
 
         if valid_ids != product_ids:
-            raise serializers.ValidationError({
-                "items": "All products must belong to the selected shop."
-            })
+            raise serializers.ValidationError(
+                {"items": "All products must belong to the selected shop."}
+            )
 
         return data
 
@@ -154,14 +191,10 @@ class SaleCreateSerializer(serializers.Serializer):
                 if not user.is_superuser:
                     shops = shops.filter(owner=user)
 
-                shop = shops.filter(
-                    pk=validated_data["shop"].pk
-                ).first()
+                shop = shops.filter(pk=validated_data["shop"].pk).first()
 
                 if shop is None:
-                    raise serializers.ValidationError({
-                        "shop": "Shop is unavailable."
-                    })
+                    raise serializers.ValidationError({"shop": "Shop is unavailable."})
 
                 items = validated_data["items"]
 
@@ -171,26 +204,31 @@ class SaleCreateSerializer(serializers.Serializer):
                     .filter(
                         shop=shop,
                         pk__in=[item["product"] for item in items],
-                    ).order_by("pk")
+                    )
+                    .order_by("pk")
                 }
 
                 if len(products) != len(items):
-                    raise serializers.ValidationError({
-                        "items": "One or more products are unavailable."
-                    })
+                    raise serializers.ValidationError(
+                        {"items": "One or more products are unavailable."}
+                    )
 
                 sale = Sale.objects.create(shop=shop)
 
                 for item in items:
                     product = products[item["product"]]
-
-                    SaleItem.objects.create(
+                    # Record the sale item before deducting inventory
+                    # so every stock movement has a transaction reference.
+                    sale_item = SaleItem.objects.create(
                         sale=sale,
                         product=product,
                         quantity=item["quantity"],
                         unit_price=product.price,
                     )
 
+                    # Deduct inventory within the existing atomic transaction
+                    # so insufficient stock cancels the entire sale.
+                    deduct_stock(user, sale_item.pk)
                 return sale
 
         except ValidationError as exc:
@@ -198,21 +236,99 @@ class SaleCreateSerializer(serializers.Serializer):
 
 
 class SaleCSVImportSerializer(serializers.Serializer):
+
     shop = serializers.IntegerField(
         min_value=1,
         max_value=9223372036854775807,
     )
+
     file = serializers.FileField()
 
+    # Allow shopkeepers to decide whether same-day
+    # transactions should affect their opening stock.
+    same_day_policy = serializers.ChoiceField(
+        choices=["historical", "deduct"],
+        required=False,
+    )
+
+    # Prevent unsupported or oversized files
+    # from reaching the CSV processing engine.
     def validate_file(self, value):
+
         if not value.name.lower().endswith(".csv"):
-            raise serializers.ValidationError(
-                "Only CSV files are allowed."
-            )
+            raise serializers.ValidationError("Only CSV files are allowed.")
 
         if value.size > 1024 * 1024:
-            raise serializers.ValidationError(
-                "File exceeds 1 MB."
-            )
+            raise serializers.ValidationError("File exceeds 1 MB.")
 
         return value
+
+
+# Expose current inventory without allowing clients
+# to overwrite stock through ordinary product updates.
+class InventorySerializer(serializers.ModelSerializer):
+
+    class Meta:
+        model = Product
+
+        fields = [
+            "id",
+            "shop",
+            "name",
+            "price",
+            "stock_quantity",
+            "stock_tracking_started_at",
+        ]
+
+        read_only_fields = fields
+
+
+# Prevent automatic conversion of strings, decimals
+# and boolean values into inventory quantities.
+class StrictQuantityField(serializers.IntegerField):
+
+    def to_internal_value(self, data):
+
+        if type(data) is not int:
+            raise serializers.ValidationError("Quantity must be an integer.")
+
+        return super().to_internal_value(data)
+
+
+# Allow zero because a shopkeeper may begin
+# inventory tracking with an empty shelf.
+class StockInitializeSerializer(serializers.Serializer):
+
+    quantity = StrictQuantityField(
+        min_value=0,
+        max_value=MAX_STOCK_QUANTITY,
+    )
+
+
+# Require positive quantities because restocking
+# must increase the existing inventory balance.
+class StockRestockSerializer(serializers.Serializer):
+
+    quantity = StrictQuantityField(
+        min_value=1,
+        max_value=MAX_STOCK_QUANTITY,
+    )
+
+
+# Expose inventory history for auditing without
+# allowing clients to modify recorded movements.
+class InventoryMovementSerializer(serializers.ModelSerializer):
+
+    class Meta:
+        model = InventoryMovement
+
+        fields = [
+            "id",
+            "product",
+            "sale_item",
+            "movement_type",
+            "quantity_change",
+            "created_at",
+        ]
+
+        read_only_fields = fields

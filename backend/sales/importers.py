@@ -4,7 +4,7 @@ import re
 
 from datetime import date
 from decimal import Decimal, InvalidOperation
-
+from .inventory import deduct_stock
 
 MAX_FILE_SIZE = 1024 * 1024
 MAX_ROWS = 1000
@@ -44,10 +44,7 @@ def parse_sales_csv(uploaded_file):
     try:
         headers = reader.fieldnames or []
 
-        if (
-            set(headers) != REQUIRED_COLUMNS
-            or len(headers) != len(REQUIRED_COLUMNS)
-        ):
+        if set(headers) != REQUIRED_COLUMNS or len(headers) != len(REQUIRED_COLUMNS):
             raise CSVImportError("Invalid CSV columns.")
 
         for count, row in enumerate(reader, start=1):
@@ -55,26 +52,18 @@ def parse_sales_csv(uploaded_file):
             line = reader.line_num
 
             if count > MAX_ROWS:
-                raise CSVImportError(
-                    "Maximum 1000 rows allowed."
-                )
+                raise CSVImportError("Maximum 1000 rows allowed.")
 
             try:
-                if None in row or any(
-                    value is None for value in row.values()
-                ):
+                if None in row or any(value is None for value in row.values()):
                     raise ValueError("Incorrect column count.")
 
                 reference = row["sale_ref"].strip().upper()
 
-                if not re.fullmatch(
-                    r"[A-Z0-9_-]{1,100}", reference
-                ):
+                if not re.fullmatch(r"[A-Z0-9_-]{1,100}", reference):
                     raise ValueError("Invalid sale reference.")
 
-                sold_date = date.fromisoformat(
-                    row["date"].strip()
-                )
+                sold_date = date.fromisoformat(row["date"].strip())
 
                 product_id = int(row["product_id"])
                 quantity = int(row["quantity"])
@@ -99,42 +88,31 @@ def parse_sales_csv(uploaded_file):
                     {
                         "date": sold_date,
                         "items": [],
-                    }
+                    },
                 )
 
                 if sale["date"] != sold_date:
-                    raise ValueError(
-                        "Inconsistent transaction date."
-                    )
+                    raise ValueError("Inconsistent transaction date.")
 
                 if len(sale["items"]) >= 100:
-                    raise ValueError(
-                        "Maximum 100 items per sale."
-                    )
+                    raise ValueError("Maximum 100 items per sale.")
 
-                if any(
-                    item["product_id"] == product_id
-                    for item in sale["items"]
-                ):
-                    raise ValueError(
-                        "Duplicate product in transaction."
-                    )
+                if any(item["product_id"] == product_id for item in sale["items"]):
+                    raise ValueError("Duplicate product in transaction.")
 
-                sale["items"].append({
-                    "product_id": product_id,
-                    "quantity": quantity,
-                    "unit_price": price,
-                })
+                sale["items"].append(
+                    {
+                        "product_id": product_id,
+                        "quantity": quantity,
+                        "unit_price": price,
+                    }
+                )
 
             except (ValueError, InvalidOperation) as exc:
-                raise CSVImportError(
-                    f"Line {line}: {exc}"
-                ) from exc
+                raise CSVImportError(f"Line {line}: {exc}") from exc
 
     except csv.Error as exc:
-        raise CSVImportError(
-            f"Invalid CSV format: {exc}"
-        ) from exc
+        raise CSVImportError(f"Invalid CSV format: {exc}") from exc
 
     if not transactions:
         raise CSVImportError("CSV contains no transactions.")
@@ -150,16 +128,24 @@ from django.utils import timezone
 from .models import Shop, Product, Sale, SaleItem
 
 
-def import_sales_csv(user, shop_id, uploaded_file):
+def import_sales_csv(
+    user,
+    shop_id,
+    uploaded_file,
+    *,
+    same_day_policy=None,
+):
 
     if not user.is_authenticated:
         raise CSVImportError("Authentication required.")
 
-    if not (
-        user.is_superuser
-        or user.groups.filter(name="Shop Owner").exists()
-    ):
+    if not (user.is_superuser or user.groups.filter(name="Shop Owner").exists()):
         raise CSVImportError("Permission denied.")
+
+        # Reject unsupported inventory policies before
+    # processing or modifying any transaction data.
+    if same_day_policy not in (None, "historical", "deduct"):
+        raise CSVImportError("Invalid same-day inventory policy.")
 
     transactions = parse_sales_csv(uploaded_file)
 
@@ -200,25 +186,20 @@ def import_sales_csv(user, shop_id, uploaded_file):
                 .filter(
                     shop=shop,
                     pk__in=product_ids,
-                ).order_by("pk")
+                )
+                .order_by("pk")
             }
 
             if set(products) != product_ids:
-                raise CSVImportError(
-                    "One or more products do not belong to this shop."
-                )
+                raise CSVImportError("One or more products do not belong to this shop.")
 
             local_timezone = timezone.get_default_timezone()
-            today = timezone.localdate(
-                timezone=local_timezone
-            )
+            today = timezone.localdate(timezone=local_timezone)
 
             for reference, data in transactions.items():
 
                 if data["date"] > today:
-                    raise CSVImportError(
-                        f"{reference}: Future dates are not allowed."
-                    )
+                    raise CSVImportError(f"{reference}: Future dates are not allowed.")
 
             sale_count = 0
             item_count = 0
@@ -238,21 +219,32 @@ def import_sales_csv(user, shop_id, uploaded_file):
                 )
 
                 sale_count += 1
-
                 for item in data["items"]:
 
-                    SaleItem.objects.create(
+                    # Preserve the imported transaction
+                    # and its original selling price.
+                    sale_item = SaleItem.objects.create(
                         sale=sale,
                         product=products[item["product_id"]],
                         quantity=item["quantity"],
                         unit_price=item["unit_price"],
                     )
 
+                    # Apply inventory rules atomically
+                    # to prevent partial imports.
+                    deduct_stock(
+                        user,
+                        sale_item.pk,
+                        csv_import=True,
+                        same_day_policy=same_day_policy,
+                    )
+
                     item_count += 1
 
-                    total_revenue += (
-                        item["quantity"] * item["unit_price"]
-                    )
+                    total_revenue += item["quantity"] * item["unit_price"]
+                    item_count += 1
+
+                    total_revenue += item["quantity"] * item["unit_price"]
 
             return {
                 "sales_created": sale_count,
@@ -261,9 +253,7 @@ def import_sales_csv(user, shop_id, uploaded_file):
             }
 
     except ValidationError as exc:
-        raise CSVImportError(
-            "; ".join(exc.messages)
-        ) from exc
+        raise CSVImportError("; ".join(exc.messages)) from exc
 
     except IntegrityError as exc:
         raise CSVImportError(

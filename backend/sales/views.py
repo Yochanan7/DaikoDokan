@@ -27,7 +27,22 @@ from .analytics import (
 
 from .permissions import IsShopOwnerOrAdmin
 
-from.storytelling import get_business_stories
+from .storytelling import get_business_stories
+
+from django.core.exceptions import ValidationError as DjangoValidationError
+from django.shortcuts import get_object_or_404
+from rest_framework.exceptions import ValidationError as APIValidationError
+
+from .models import InventoryMovement
+
+from .serializers import (
+    InventorySerializer,
+    StockInitializeSerializer,
+    StockRestockSerializer,
+    InventoryMovementSerializer,
+)
+
+from .inventory import initialize_stock, restock_product
 
 
 # SHOP API
@@ -237,10 +252,13 @@ class SaleCSVImportView(APIView):
         serializer.is_valid(raise_exception=True)
 
         try:
+            # Forward the inventory policy so same-day
+            # CSV transactions affect stock correctly.
             result = import_sales_csv(
                 user=request.user,
                 shop_id=serializer.validated_data["shop"],
                 uploaded_file=serializer.validated_data["file"],
+                same_day_policy=serializer.validated_data.get("same_day_policy"),
             )
 
         except CSVImportError as exc:
@@ -250,6 +268,7 @@ class SaleCSVImportView(APIView):
             )
 
         return Response(result, status=201)
+
 
 # Expose business stories through a protected endpoint
 # while preserving authentication and role-based access.
@@ -264,9 +283,7 @@ class BusinessStoryView(APIView):
 
         # Reuse existing validation to reject invalid
         # dates and product filters.
-        validator = AnalyticsFilterSerializer(
-            data=request.query_params
-        )
+        validator = AnalyticsFilterSerializer(data=request.query_params)
 
         validator.is_valid(raise_exception=True)
 
@@ -278,3 +295,120 @@ class BusinessStoryView(APIView):
         )
 
         return Response(stories)
+
+# Centralize inventory permissions and ownership filtering
+# so every inventory endpoint follows the same security rules.
+class InventoryBaseView(generics.GenericAPIView):
+
+    permission_classes = [
+        IsAuthenticated,
+        IsShopOwnerOrAdmin,
+    ]
+
+    serializer_class = InventorySerializer
+
+    def get_queryset(self):
+        queryset = Product.objects.all().order_by("id")
+
+        if not self.request.user.is_superuser:
+            queryset = queryset.filter(
+                shop__owner=self.request.user
+            )
+
+        return queryset
+
+
+# Allow shopkeepers to see their current inventory
+# without exposing products belonging to other owners.
+class InventoryListView(
+    InventoryBaseView,
+    generics.ListAPIView,
+):
+    pass
+
+
+# Provide stock information for one specific product.
+class InventoryDetailView(
+    InventoryBaseView,
+    generics.RetrieveAPIView,
+):
+    pass
+
+
+# Establish opening stock through the inventory service
+# so the opening balance and audit movement remain consistent.
+class StockInitializeView(InventoryBaseView):
+
+    serializer_class = StockInitializeSerializer
+
+    def post(self, request, pk):
+
+        product = self.get_object()
+
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        try:
+            product = initialize_stock(
+                request.user,
+                product.pk,
+                serializer.validated_data["quantity"],
+            )
+
+        except DjangoValidationError as exc:
+            raise APIValidationError(exc.messages)
+
+        return Response(
+            InventorySerializer(product).data,
+            status=200,
+        )
+
+
+# Route restocking through the existing service
+# to prevent direct or unrecorded stock modifications.
+class StockRestockView(InventoryBaseView):
+
+    serializer_class = StockRestockSerializer
+
+    def post(self, request, pk):
+
+        product = self.get_object()
+
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        try:
+            product = restock_product(
+                request.user,
+                product.pk,
+                serializer.validated_data["quantity"],
+            )
+
+        except DjangoValidationError as exc:
+            raise APIValidationError(exc.messages)
+
+        return Response(
+            InventorySerializer(product).data,
+            status=200,
+        )
+
+
+# Verify product ownership before exposing its
+# inventory history to prevent cross-shop data leakage.
+class InventoryMovementListView(
+    InventoryBaseView,
+    generics.ListAPIView,
+):
+
+    serializer_class = InventoryMovementSerializer
+
+    def get_queryset(self):
+
+        product = get_object_or_404(
+            super().get_queryset(),
+            pk=self.kwargs["pk"],
+        )
+
+        return InventoryMovement.objects.filter(
+            product=product
+        ).order_by("-created_at", "-id")

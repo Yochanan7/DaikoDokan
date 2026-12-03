@@ -12,6 +12,11 @@ from .views import (
     SaleItemDetailView,
     AnalyticsSummaryView,
     BusinessStoryView,
+    InventoryListView,
+    InventoryDetailView,
+    StockInitializeView,
+    StockRestockView,
+    InventoryMovementListView,
 )
 
 urlpatterns = [
@@ -39,5 +44,36 @@ urlpatterns = [
         "analytics/stories/",
         BusinessStoryView.as_view(),
         name="business-stories",
+    ),
+    # Expose inventory balances separately from the
+    # existing product API to preserve compatibility.
+    path(
+        "inventory/",
+        InventoryListView.as_view(),
+        name="inventory-list",
+    ),
+    path(
+        "inventory/<int:pk>/",
+        InventoryDetailView.as_view(),
+        name="inventory-detail",
+    ),
+    # Separate opening stock from restocking because
+    # they follow different business validation rules.
+    path(
+        "inventory/<int:pk>/initialize/",
+        StockInitializeView.as_view(),
+        name="inventory-initialize",
+    ),
+    path(
+        "inventory/<int:pk>/restock/",
+        StockRestockView.as_view(),
+        name="inventory-restock",
+    ),
+    # Provide a traceable history of stock changes
+    # without allowing movement records to be edited.
+    path(
+        "inventory/<int:pk>/movements/",
+        InventoryMovementListView.as_view(),
+        name="inventory-movements",
     ),
 ]
