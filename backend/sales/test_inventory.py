@@ -725,6 +725,23 @@ class InventoryCSVIntegrationTest(APITestCase):
         self.assertEqual(response.status_code, 201)
         self.assertEqual(self.get_stock(), 95)
 
+        # Ensure each imported item contributes to revenue
+
+    # exactly once without losing decimal precision.
+    def test_csv_response_monetary_precision(self):
+        response = self.import_csv(
+            [
+                f"MONEY001,{self.yesterday},{self.product.pk},3,10.15",
+                f"MONEY002,{self.yesterday},{self.product.pk},2,20.25",
+            ]
+        )
+
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.data["sales_created"], 2)
+        self.assertEqual(response.data["items_created"], 2)
+        self.assertEqual(response.data["total_revenue"], "70.95")
+        self.assertEqual(self.get_stock(), 100)
+
 
 class InventoryAPITest(APITestCase):
 

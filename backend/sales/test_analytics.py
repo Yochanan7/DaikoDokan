@@ -327,6 +327,38 @@ class SalesAnalyticsTest(TestCase):
                     target,
                 )
 
+        # Protect monetary values from floating-point
+
+    # rounding during JSON rendering.
+    def test_monetary_json_precision(self):
+        import json
+        from rest_framework.renderers import JSONRenderer
+        from .views import preserve_decimal_precision
+
+        data = {
+            "summary": {
+                "total_revenue": Decimal("9999999999999999.99"),
+                "total_units": 5,
+            },
+            "daily_revenue": [{"total_revenue": Decimal("70.95")}],
+            "comparison": None,
+        }
+
+        rendered = JSONRenderer().render(preserve_decimal_precision(data))
+
+        result = json.loads(rendered)
+
+        self.assertEqual(
+            result["summary"]["total_revenue"],
+            "9999999999999999.99",
+        )
+        self.assertEqual(
+            result["daily_revenue"][0]["total_revenue"],
+            "70.95",
+        )
+        self.assertEqual(result["summary"]["total_units"], 5)
+        self.assertIsNone(result["comparison"])
+
 
 # Verify that the analytics API protects financial data
 # and returns accurate results to authorized users.
@@ -543,3 +575,31 @@ class AnalyticsAPITest(APITestCase):
                 )
 
                 self.assertEqual(response.status_code, 400)
+
+    # Verify the actual HTTP response preserves monetary
+    # precision without converting transaction counts.
+    def test_api_monetary_json_precision(self):
+        self.client.force_authenticate(user=self.owner1)
+
+        response = self.client.get(self.endpoint)
+
+        self.assertEqual(response.status_code, 200)
+
+        result = response.json()
+        summary = result["summary"]
+
+        self.assertEqual(summary["total_revenue"], "200.00")
+        self.assertEqual(summary["total_units"], 2)
+        self.assertEqual(summary["total_transactions"], 1)
+
+        for section in [
+            "product_ranking",
+            "daily_revenue",
+            "daily_sales",
+            "weekly_sales",
+            "monthly_sales",
+        ]:
+            self.assertTrue(result[section])
+
+            for row in result[section]:
+                self.assertIsInstance(row["total_revenue"], str)

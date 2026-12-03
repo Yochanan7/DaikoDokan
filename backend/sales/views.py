@@ -44,6 +44,8 @@ from .serializers import (
 
 from .inventory import initialize_stock, restock_product
 
+from decimal import Decimal
+
 
 # SHOP API
 class ShopListView(generics.ListCreateAPIView):
@@ -228,7 +230,22 @@ class AnalyticsSummaryView(APIView):
         if "start_date" in filters and "end_date" in filters:
             result["comparison"] = get_period_comparison(owner, **filters)
 
-        return Response(result)
+        return Response(preserve_decimal_precision(result))
+
+
+# Preserve exact financial values when rendering
+# nested analytics results as JSON.
+def preserve_decimal_precision(value):
+    if isinstance(value, Decimal):
+        return format(value, "f")
+
+    if isinstance(value, dict):
+        return {key: preserve_decimal_precision(item) for key, item in value.items()}
+
+    if isinstance(value, (list, tuple)):
+        return [preserve_decimal_precision(item) for item in value]
+
+    return value
 
 
 from rest_framework.parsers import MultiPartParser
@@ -296,6 +313,7 @@ class BusinessStoryView(APIView):
 
         return Response(stories)
 
+
 # Centralize inventory permissions and ownership filtering
 # so every inventory endpoint follows the same security rules.
 class InventoryBaseView(generics.GenericAPIView):
@@ -311,9 +329,7 @@ class InventoryBaseView(generics.GenericAPIView):
         queryset = Product.objects.all().order_by("id")
 
         if not self.request.user.is_superuser:
-            queryset = queryset.filter(
-                shop__owner=self.request.user
-            )
+            queryset = queryset.filter(shop__owner=self.request.user)
 
         return queryset
 
@@ -409,6 +425,6 @@ class InventoryMovementListView(
             pk=self.kwargs["pk"],
         )
 
-        return InventoryMovement.objects.filter(
-            product=product
-        ).order_by("-created_at", "-id")
+        return InventoryMovement.objects.filter(product=product).order_by(
+            "-created_at", "-id"
+        )

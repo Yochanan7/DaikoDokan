@@ -263,11 +263,9 @@ def import_sales_csv(
                         same_day_policy=same_day_policy,
                     )
 
+                    # Count each imported item and its revenue only once
+                    # to prevent misleading financial summaries.
                     item_count += 1
-
-                    total_revenue += item["quantity"] * item["unit_price"]
-                    item_count += 1
-
                     total_revenue += item["quantity"] * item["unit_price"]
 
             return {
