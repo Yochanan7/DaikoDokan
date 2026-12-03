@@ -621,6 +621,81 @@ class InventoryCSVIntegrationTest(APITestCase):
 
         self.assertIn(response.status_code, (200, 201))
         self.assertEqual(self.get_stock(), 80)
+        # Reject extreme dates before timezone conversion
+    # or database storage can cause an unexpected failure.
+    def test_csv_extreme_dates_rejected(self):
+
+        invalid_dates = [
+            "0001-01-01",
+            "0999-12-31",
+            "1000-01-01",
+            "9999-12-31",
+        ]
+
+        for index, invalid_date in enumerate(invalid_dates):
+
+            with self.subTest(date=invalid_date):
+
+                response = self.import_csv([
+                    f"EXTREME{index},{invalid_date},"
+                    f"{self.product.pk},2,100.00"
+                ])
+
+                self.assertEqual(response.status_code, 400)
+                self.assertEqual(self.get_stock(), 100)
+
+                self.assertFalse(
+                    Sale.objects.filter(
+                        shop=self.shop,
+                        external_reference=f"EXTREME{index}",
+                    ).exists()
+                )
+
+    # Ensure the earliest safe Kathmandu midnight
+    # remains compatible with UTC database storage.
+    def test_csv_valid_database_boundary(self):
+
+        response = self.import_csv([
+            f"BOUNDARY001,1000-01-02,"
+            f"{self.product.pk},2,100.00"
+        ])
+
+        self.assertIn(response.status_code, (200, 201))
+
+        self.assertTrue(
+            Sale.objects.filter(
+                shop=self.shop,
+                external_reference="BOUNDARY001",
+            ).exists()
+        )
+
+        self.assertEqual(self.get_stock(), 100)
+
+    # Prevent a mixed CSV batch from creating partial
+    # sales or changing stock when one date is invalid.
+    def test_csv_invalid_date_batch_rollback(self):
+
+        response = self.import_csv([
+            f"VALID001,{self.yesterday},"
+            f"{self.product.pk},2,100.00",
+
+            f"INVALID001,0001-01-01,"
+            f"{self.product.pk},2,100.00",
+        ])
+
+        self.assertEqual(response.status_code, 400)
+
+        self.assertFalse(
+            Sale.objects.filter(
+                shop=self.shop,
+                external_reference__in=[
+                    "VALID001",
+                    "INVALID001",
+                ],
+            ).exists()
+        )
+
+        self.assertEqual(self.get_stock(), 100)
 
 
 class InventoryAPITest(APITestCase):

@@ -371,3 +371,24 @@ class AnalyticsAPITest(APITestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertIsNone(response.data["comparison"])
+
+    # Reject extreme dates before unsafe calculations occur.
+    def test_extreme_date_range_rejected(self):
+        self.client.force_authenticate(user=self.owner1)
+
+        cases = [
+            ("0001-01-01", "0001-01-07"),
+            ("0001-01-05", "0001-01-14"),
+        ]
+
+        for start_date, end_date in cases:
+            with self.subTest(start_date=start_date):
+                response = self.client.get(
+                    self.endpoint,
+                    {
+                        "start_date": start_date,
+                        "end_date": end_date,
+                    },
+                )
+
+                self.assertEqual(response.status_code, 400)

@@ -99,13 +99,25 @@ class AnalyticsFilterSerializer(serializers.Serializer):
         end_date = data.get("end_date")
 
         if start_date and end_date:
+
+            # Prevent reversed reporting periods.
             if start_date > end_date:
                 raise serializers.ValidationError(
                     "Start date cannot be after end date."
                 )
 
-        return data
+            # Ensure enough calendar days exist to calculate
+            # an equal-length previous reporting period.
+            duration = (end_date - start_date).days + 1
+            available_days = start_date.toordinal() - 1
 
+            if duration > available_days:
+                raise serializers.ValidationError(
+                    "The selected date range cannot produce "
+                    "a valid previous period."
+                )
+
+        return data
 
 class SaleFilterSerializer(serializers.Serializer):
     shop = serializers.IntegerField(required=False, min_value=1)

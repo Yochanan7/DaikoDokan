@@ -163,12 +163,20 @@ def get_period_comparison(owner, start_date, end_date, **filters):
     if start_date > end_date:
         raise ValueError("Invalid date range.")
 
-    # Calculate the previous period using the same
-    # number of days to ensure a fair comparison.
     duration = (end_date - start_date).days + 1
 
-    previous_end = start_date - timedelta(days=1)
-    previous_start = start_date - timedelta(days=duration)
+    # Prevent extreme date ranges from producing a previous
+    # period outside Python's supported calendar boundaries.
+    # Raise a controlled error instead of allowing date
+    # arithmetic to fail unexpectedly.
+    try:
+        previous_end = start_date - timedelta(days=1)
+        previous_start = start_date - timedelta(days=duration)
+
+    except OverflowError as exc:
+        raise ValueError(
+            "The selected date range cannot produce a valid previous period."
+        ) from exc
 
     # Reuse existing analytics to preserve ownership
     # protection and historical transaction pricing.

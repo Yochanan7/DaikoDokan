@@ -2,7 +2,7 @@ import csv
 import io
 import re
 
-from datetime import date
+from datetime import date, datetime, time, timezone as utc_timezone
 from decimal import Decimal, InvalidOperation
 from .inventory import deduct_stock
 
@@ -198,8 +198,32 @@ def import_sales_csv(
 
             for reference, data in transactions.items():
 
+                # Prevent future transactions from entering
+                # historical sales and inventory records.
                 if data["date"] > today:
                     raise CSVImportError(f"{reference}: Future dates are not allowed.")
+
+                # Validate timezone conversion before creating
+                # any transaction records.
+                try:
+                    local_dt = timezone.make_aware(
+                        datetime.combine(data["date"], time.min),
+                        local_timezone,
+                    )
+
+                    utc_dt = local_dt.astimezone(utc_timezone.utc)
+
+                except (OverflowError, ValueError) as exc:
+                    raise CSVImportError(
+                        f"{reference}: Date is outside the supported range."
+                    ) from exc
+
+                # Protect MySQL from dates outside its supported
+                # DATETIME storage range after UTC conversion.
+                if utc_dt.year < 1000:
+                    raise CSVImportError(
+                        f"{reference}: Date is outside the supported database range."
+                    )
 
             sale_count = 0
             item_count = 0
