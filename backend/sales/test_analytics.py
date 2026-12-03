@@ -178,9 +178,160 @@ class SalesAnalyticsTest(TestCase):
         self.assertEqual(result["total_revenue"], Decimal("0.00"))
         self.assertEqual(result["total_transactions"], 0)
 
+    # Create sales one second apart across Nepal's midnight.
+    def create_boundary_sales(self, year, month, day):
+        from datetime import timedelta
+
+        before = datetime(
+            year,
+            month,
+            day,
+            23,
+            59,
+            59,
+            tzinfo=self.kathmandu,
+        )
+
+        for sold_at, quantity in [
+            (before, 1),
+            (before + timedelta(seconds=1), 2),
+        ]:
+            sale = Sale.objects.create(
+                shop=self.shop,
+                sold_at=sold_at,
+            )
+
+            SaleItem.objects.create(
+                sale=sale,
+                product=self.rice,
+                quantity=quantity,
+                unit_price=Decimal("100.00"),
+            )
+
+    # Keep transactions on their correct Kathmandu dates.
+    def test_kathmandu_midnight(self):
+        self.create_boundary_sales(2026, 12, 3)
+
+        rows = get_period_sales(
+            self.owner,
+            "daily",
+            start_date=date(2026, 12, 3),
+            end_date=date(2026, 12, 4),
+        )
+
+        self.assertEqual(
+            [(r["period"], r["total_revenue"]) for r in rows],
+            [
+                (date(2026, 12, 3), Decimal("100.00")),
+                (date(2026, 12, 4), Decimal("200.00")),
+            ],
+        )
+
+    # Separate Sunday sales from the following week.
+    def test_kathmandu_weekly_boundary(self):
+        self.create_boundary_sales(2026, 12, 6)
+
+        rows = get_period_sales(
+            self.owner,
+            "weekly",
+            start_date=date(2026, 12, 6),
+            end_date=date(2026, 12, 7),
+        )
+
+        self.assertEqual(
+            [(r["period"], r["total_revenue"]) for r in rows],
+            [
+                (date(2026, 11, 30), Decimal("100.00")),
+                (date(2026, 12, 7), Decimal("200.00")),
+            ],
+        )
+
+    # Prevent revenue from entering the wrong month.
+    def test_kathmandu_monthly_boundary(self):
+        self.create_boundary_sales(2026, 12, 31)
+
+        rows = get_period_sales(
+            self.owner,
+            "monthly",
+            start_date=date(2026, 12, 31),
+            end_date=date(2027, 1, 1),
+        )
+
+        self.assertEqual(
+            [(r["period"], r["total_revenue"]) for r in rows],
+            [
+                (date(2026, 12, 1), Decimal("100.00")),
+                (date(2027, 1, 1), Decimal("200.00")),
+            ],
+        )
+
+    # Ensure daily revenue and date filters agree
+    # when transactions cross Kathmandu midnight.
+    def test_kathmandu_daily_revenue_filter(self):
+        from .analytics import get_daily_revenue
+
+        self.create_boundary_sales(2026, 12, 3)
+
+        for day, expected in [(3, "100.00"), (4, "200.00")]:
+            with self.subTest(day=day):
+                target = date(2026, 12, day)
+
+                rows = get_daily_revenue(
+                    self.owner,
+                    start_date=target,
+                    end_date=target,
+                )
+
+                self.assertEqual(len(rows), 1)
+                self.assertEqual(rows[0]["day"], target)
+                self.assertEqual(
+                    rows[0]["total_revenue"],
+                    Decimal(expected),
+                )
+
+        # Protect API date filtering from UTC midnight errors.
+
+    def test_kathmandu_sales_api_filter(self):
+        from rest_framework.test import APIClient
+
+        group, _ = Group.objects.get_or_create(name="Shop Owner")
+        self.owner.groups.add(group)
+
+        self.create_boundary_sales(2026, 12, 3)
+
+        client = APIClient()
+        client.force_authenticate(user=self.owner)
+
+        for day in [3, 4]:
+            with self.subTest(day=day):
+                target = f"2026-12-{day:02d}"
+
+                response = client.get(
+                    "/api/sales/",
+                    {
+                        "start_date": target,
+                        "end_date": target,
+                    },
+                )
+
+                self.assertEqual(response.status_code, 200)
+
+                rows = response.data
+
+                if isinstance(rows, dict):
+                    rows = rows["results"]
+
+                self.assertEqual(len(rows), 1)
+                self.assertEqual(
+                    rows[0]["sold_at"][:10],
+                    target,
+                )
+
 
 # Verify that the analytics API protects financial data
 # and returns accurate results to authorized users.
+
+
 class AnalyticsAPITest(APITestCase):
 
     endpoint = "/api/analytics/summary/"

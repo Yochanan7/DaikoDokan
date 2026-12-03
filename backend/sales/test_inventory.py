@@ -622,6 +622,7 @@ class InventoryCSVIntegrationTest(APITestCase):
         self.assertIn(response.status_code, (200, 201))
         self.assertEqual(self.get_stock(), 80)
         # Reject extreme dates before timezone conversion
+
     # or database storage can cause an unexpected failure.
     def test_csv_extreme_dates_rejected(self):
 
@@ -636,10 +637,9 @@ class InventoryCSVIntegrationTest(APITestCase):
 
             with self.subTest(date=invalid_date):
 
-                response = self.import_csv([
-                    f"EXTREME{index},{invalid_date},"
-                    f"{self.product.pk},2,100.00"
-                ])
+                response = self.import_csv(
+                    [f"EXTREME{index},{invalid_date}," f"{self.product.pk},2,100.00"]
+                )
 
                 self.assertEqual(response.status_code, 400)
                 self.assertEqual(self.get_stock(), 100)
@@ -655,10 +655,9 @@ class InventoryCSVIntegrationTest(APITestCase):
     # remains compatible with UTC database storage.
     def test_csv_valid_database_boundary(self):
 
-        response = self.import_csv([
-            f"BOUNDARY001,1000-01-02,"
-            f"{self.product.pk},2,100.00"
-        ])
+        response = self.import_csv(
+            [f"BOUNDARY001,1000-01-02," f"{self.product.pk},2,100.00"]
+        )
 
         self.assertIn(response.status_code, (200, 201))
 
@@ -675,13 +674,12 @@ class InventoryCSVIntegrationTest(APITestCase):
     # sales or changing stock when one date is invalid.
     def test_csv_invalid_date_batch_rollback(self):
 
-        response = self.import_csv([
-            f"VALID001,{self.yesterday},"
-            f"{self.product.pk},2,100.00",
-
-            f"INVALID001,0001-01-01,"
-            f"{self.product.pk},2,100.00",
-        ])
+        response = self.import_csv(
+            [
+                f"VALID001,{self.yesterday}," f"{self.product.pk},2,100.00",
+                f"INVALID001,0001-01-01," f"{self.product.pk},2,100.00",
+            ]
+        )
 
         self.assertEqual(response.status_code, 400)
 
@@ -696,6 +694,36 @@ class InventoryCSVIntegrationTest(APITestCase):
         )
 
         self.assertEqual(self.get_stock(), 100)
+        # Protect opening stock when UTC and Kathmandu
+
+    # have different calendar dates.
+    def test_kathmandu_inventory_boundary(self):
+        from datetime import datetime, timezone as utc
+
+        Product.objects.filter(pk=self.product.pk).update(
+            stock_tracking_started_at=datetime(
+                2026,
+                11,
+                30,
+                18,
+                15,
+                tzinfo=utc.utc,
+            )
+        )
+
+        # November 30 is historical in Kathmandu.
+        response = self.import_csv([f"TZ001,2026-11-30,{self.product.pk},5,100.00"])
+
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(self.get_stock(), 100)
+
+        # December 1 is the local activation date.
+        response = self.import_csv(
+            [f"TZ002,2026-12-01,{self.product.pk},5,100.00"], policy="deduct"
+        )
+
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(self.get_stock(), 95)
 
 
 class InventoryAPITest(APITestCase):
@@ -980,6 +1008,7 @@ class InventoryAPITest(APITestCase):
         self.assertEqual(response.status_code, 405)
         self.assertEqual(self.get_stock(), 150)
 
+
 from django.contrib import admin
 from django.test import RequestFactory
 from django.urls import reverse
@@ -996,13 +1025,9 @@ class InventoryAdminProtectionTest(TestCase):
             password=None,
         )
 
-        self.owner = User.objects.create_user(
-            username="protected_shop_owner"
-        )
+        self.owner = User.objects.create_user(username="protected_shop_owner")
 
-        group, _ = Group.objects.get_or_create(
-            name="Shop Owner"
-        )
+        group, _ = Group.objects.get_or_create(name="Shop Owner")
 
         self.owner.groups.add(group)
 
@@ -1018,9 +1043,7 @@ class InventoryAdminProtectionTest(TestCase):
             price=Decimal("100.00"),
         )
 
-        initialize_stock(
-            self.owner, self.product.pk, 100
-        )
+        initialize_stock(self.owner, self.product.pk, 100)
 
         self.request = RequestFactory().get("/admin/")
         self.request.user = self.admin_user
@@ -1033,11 +1056,7 @@ class InventoryAdminProtectionTest(TestCase):
 
         model_admin = admin.site._registry[Shop]
 
-        self.assertFalse(
-            model_admin.has_delete_permission(
-                self.request, self.shop
-            )
-        )
+        self.assertFalse(model_admin.has_delete_permission(self.request, self.shop))
 
     # Prevent product deletion from damaging
     # sales and inventory history.
@@ -1045,11 +1064,7 @@ class InventoryAdminProtectionTest(TestCase):
 
         model_admin = admin.site._registry[Product]
 
-        self.assertFalse(
-            model_admin.has_delete_permission(
-                self.request, self.product
-            )
-        )
+        self.assertFalse(model_admin.has_delete_permission(self.request, self.product))
 
     # Prevent administrators from bypassing
     # inventory initialization and restocking services.
@@ -1057,14 +1072,10 @@ class InventoryAdminProtectionTest(TestCase):
 
         model_admin = admin.site._registry[Product]
 
-        fields = model_admin.get_readonly_fields(
-            self.request, self.product
-        )
+        fields = model_admin.get_readonly_fields(self.request, self.product)
 
         self.assertIn("stock_quantity", fields)
-        self.assertIn(
-            "stock_tracking_started_at", fields
-        )
+        self.assertIn("stock_tracking_started_at", fields)
 
     # Prevent products from being transferred
     # to another shop through the admin interface.
@@ -1072,9 +1083,7 @@ class InventoryAdminProtectionTest(TestCase):
 
         model_admin = admin.site._registry[Product]
 
-        fields = model_admin.get_readonly_fields(
-            self.request, self.product
-        )
+        fields = model_admin.get_readonly_fields(self.request, self.product)
 
         self.assertIn("shop", fields)
 
@@ -1083,9 +1092,7 @@ class InventoryAdminProtectionTest(TestCase):
 
         model_admin = admin.site._registry[Shop]
 
-        fields = model_admin.get_readonly_fields(
-            self.request, self.shop
-        )
+        fields = model_admin.get_readonly_fields(self.request, self.shop)
 
         self.assertIn("owner", fields)
 
@@ -1099,23 +1106,11 @@ class InventoryAdminProtectionTest(TestCase):
 
                 model_admin = admin.site._registry[model]
 
-                self.assertFalse(
-                    model_admin.has_add_permission(
-                        self.request
-                    )
-                )
+                self.assertFalse(model_admin.has_add_permission(self.request))
 
-                self.assertFalse(
-                    model_admin.has_change_permission(
-                        self.request
-                    )
-                )
+                self.assertFalse(model_admin.has_change_permission(self.request))
 
-                self.assertFalse(
-                    model_admin.has_delete_permission(
-                        self.request
-                    )
-                )
+                self.assertFalse(model_admin.has_delete_permission(self.request))
 
     # Prevent deleting a user whose shops contain
     # important business and inventory records.
@@ -1123,11 +1118,7 @@ class InventoryAdminProtectionTest(TestCase):
 
         model_admin = admin.site._registry[User]
 
-        self.assertFalse(
-            model_admin.has_delete_permission(
-                self.request, self.owner
-            )
-        )
+        self.assertFalse(model_admin.has_delete_permission(self.request, self.owner))
 
     # Prevent bulk user deletion from bypassing
     # individual shop owner protection.
@@ -1135,11 +1126,7 @@ class InventoryAdminProtectionTest(TestCase):
 
         model_admin = admin.site._registry[User]
 
-        self.assertFalse(
-            model_admin.has_delete_permission(
-                self.request
-            )
-        )
+        self.assertFalse(model_admin.has_delete_permission(self.request))
 
     # Verify that a direct admin deletion request
     # cannot remove an existing product.
@@ -1155,23 +1142,15 @@ class InventoryAdminProtectionTest(TestCase):
 
         self.assertEqual(response.status_code, 403)
 
-        self.assertTrue(
-            Product.objects.filter(
-                pk=self.product.pk
-            ).exists()
-        )
+        self.assertTrue(Product.objects.filter(pk=self.product.pk).exists())
 
     # Verify that an outdated admin product object
     # cannot overwrite a newer inventory balance.
     def test_admin_update_preserves_stock(self):
 
-        stale_product = Product.objects.get(
-            pk=self.product.pk
-        )
+        stale_product = Product.objects.get(pk=self.product.pk)
 
-        restock_product(
-            self.owner, self.product.pk, 50
-        )
+        restock_product(self.owner, self.product.pk, 50)
 
         stale_product.price = Decimal("120.00")
 
@@ -1186,9 +1165,7 @@ class InventoryAdminProtectionTest(TestCase):
 
         self.product.refresh_from_db()
 
-        self.assertEqual(
-            self.product.stock_quantity, 150
-        )
+        self.assertEqual(self.product.stock_quantity, 150)
 
         self.assertEqual(
             self.product.price,
