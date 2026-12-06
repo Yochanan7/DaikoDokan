@@ -1,31 +1,95 @@
-// Keep the API address configurable across environments.
-const API_BASE_URL =
-  import.meta.env.VITE_API_BASE_URL || "/api";
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || "/api").replace(/\/+$/, "");
+let csrfToken;
+let csrfRequest;
 
-// Provide a reusable foundation for backend communication.
-export async function apiRequest(endpoint, options = {}) {
-  const base = API_BASE_URL.replace(/\/+$/, "");
-  const path = endpoint.replace(/^\/+/, "");
+export const sessionEvents = new EventTarget();
 
-  const response = await fetch(`${base}/${path}`, {
+async function fetchJson(endpoint, { headers, ...options } = {}) {
+  const response = await fetch(`${API_BASE_URL}/${endpoint.replace(/^\/+/, "")}`, {
+    credentials: "same-origin",
     ...options,
-    headers: {
-      Accept: "application/json",
-      ...options.headers,
-    },
+    headers: { Accept: "application/json", ...headers },
   });
+  if (response.status === 204) return null;
 
-  // Prevent unsuccessful responses from being treated as valid data.
+  let data = null;
+  try {
+    data = await response.json();
+  } catch {
+    // Django can return an HTML error page when middleware blocks a request.
+  }
   if (!response.ok) {
-    const error = new Error(`API request failed: ${response.status}`);
-    error.status = response.status;
+    throw Object.assign(new Error(`API request failed: ${response.status}`), {
+      status: response.status,
+      data,
+    });
+  }
+  if (data === null) throw new Error("The server did not return a valid response.");
+  return data;
+}
+
+async function getCsrfToken() {
+  if (csrfToken) return csrfToken;
+  // Share bootstrap requests so parallel writes use the same cookie and token.
+  csrfRequest ??= fetchJson("auth/csrf/")
+    .then((data) => {
+      if (!data.csrfToken) throw new Error("Could not prepare a secure request.");
+      csrfToken = data.csrfToken;
+      return csrfToken;
+    })
+    .finally(() => { csrfRequest = undefined; });
+  return csrfRequest;
+}
+
+export async function apiRequest(endpoint, options = {}) {
+  const method = (options.method || "GET").toUpperCase();
+  const unsafe = !["GET", "HEAD", "OPTIONS"].includes(method);
+  const { json, ...request } = options;
+
+  try {
+    const data = await fetchJson(endpoint, {
+      ...request,
+      ...(json === undefined ? {} : { body: JSON.stringify(json) }),
+      headers: {
+        ...request.headers,
+        ...(json === undefined ? {} : { "Content-Type": "application/json" }),
+        ...(unsafe ? { "X-CSRFToken": await getCsrfToken() } : {}),
+      },
+    });
+    if (endpoint.startsWith("auth/") && data?.csrfToken) csrfToken = data.csrfToken;
+    return data;
+  } catch (error) {
+    if (unsafe && error.status === 403) csrfToken = undefined;
+    // DRF can use 403 for either an expired session or a valid permission denial.
+    if (!/^\/?auth\//.test(endpoint) && [401, 403].includes(error.status)) {
+      sessionEvents.dispatchEvent(new Event("check"));
+    }
     throw error;
   }
+}
 
-  // Handle successful responses that contain no data.
-  if (response.status === 204) {
-    return null;
-  }
+const fieldLabels = {
+  username: "Username", email: "Email", password1: "Password", password2: "Confirm password",
+  quantity: "Quantity", shop: "Shop", items: "", non_field_errors: "",
+};
 
-  return response.json();
+function messages(value) {
+  if (typeof value === "string") return [value];
+  if (Array.isArray(value)) return value.flatMap(messages);
+  if (!value || typeof value !== "object") return [];
+  if (typeof value.message === "string") return [value.message];
+  return Object.entries(value).flatMap(([field, errors]) => {
+    const label = fieldLabels[field] ?? field.replaceAll("_", " ");
+    return messages(errors).map((message) => label ? `${label}: ${message}` : message);
+  });
+}
+
+export function errorMessage(error) {
+  if (typeof error === "string") return error;
+  if (error.status >= 500) return "The server is unavailable. Try again shortly.";
+  const detail = error.data?.errors ?? error.data?.error ?? error.data?.detail ?? error.data;
+  return messages(detail).join(" ") || (
+    error.status === 403 ? "The request was blocked. Check your access and try again."
+      : error.status ? "The request could not be completed." : "Could not reach the server. Please try again."
+  );
 }

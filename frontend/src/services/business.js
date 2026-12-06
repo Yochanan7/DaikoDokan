@@ -1,0 +1,62 @@
+import { apiRequest } from "./api";
+
+export const read = (url, signal) => apiRequest(url, { signal });
+export const write = (url, json, method = "POST") => apiRequest(url, { method, json });
+
+export function withFilters(path, filters) {
+  const query = new URLSearchParams(Object.entries(filters).filter(([, value]) => value));
+  return query.size ? `${path}?${query}` : path;
+}
+
+const currency = new Intl.NumberFormat("en-NP", { style: "currency", currency: "NPR", currencyDisplay: "code" });
+const integer = new Intl.NumberFormat("en-NP");
+const dateFormat = new Intl.DateTimeFormat("en-NP", { dateStyle: "medium", timeZone: "Asia/Kathmandu" });
+const timeFormat = new Intl.DateTimeFormat("en-NP", {
+  dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kathmandu",
+});
+
+export const money = (value) => currency.format(value);
+export const quantity = (value) => integer.format(value);
+export const dateLabel = (value) => dateFormat.format(new Date(value));
+export const timestamp = (value) => timeFormat.format(new Date(value));
+
+export const MAX_QUANTITY = 2147483647;
+export const LOW_STOCK = 5;
+
+export function wholeQuantity(value, minimum = 1) {
+  if (!/^\d+$/.test(String(value))) return null;
+  const number = Number(value);
+  return Number.isInteger(number) && number >= minimum && number <= MAX_QUANTITY ? number : null;
+}
+
+export function stockState(product) {
+  const stock = product.stock_quantity;
+  if (stock === null) return { text: "Not tracked", tone: "neutral" };
+  if (stock === 0) return { text: "Out of stock", tone: "danger" };
+  if (stock <= LOW_STOCK) return { text: "Low stock", tone: "warning" };
+  return { text: "In stock", tone: "success" };
+}
+
+export function saleItems(lines, products) {
+  if (!lines.length || lines.length > 100) throw new Error("A sale requires 1 to 100 products.");
+  const seen = new Set();
+
+  return lines.map((line) => {
+    const product = products.find(({ id }) => String(id) === line.product);
+    const count = wholeQuantity(line.quantity);
+    if (!product || count === null) throw new Error("Choose a product and enter a positive whole quantity for each line.");
+    if (seen.has(product.id)) throw new Error("Enter each product once and combine its quantity.");
+    seen.add(product.id);
+    return { product: product.id, quantity: count };
+  });
+}
+
+export function saleTotal(items, priceField = "unit_price") {
+  // Multiply integer paisa to keep displayed totals exact at any supported quantity.
+  const total = items.reduce((sum, item) => {
+    const [rupees, paisa = ""] = item[priceField].split(".");
+    const unitPrice = BigInt(rupees) * 100n + BigInt(paisa.padEnd(2, "0"));
+    return sum + unitPrice * BigInt(item.quantity);
+  }, 0n);
+  return `${total / 100n}.${String(total % 100n).padStart(2, "0")}`;
+}

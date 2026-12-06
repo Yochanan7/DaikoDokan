@@ -72,3 +72,52 @@ describe("API communication", () => {
       .rejects.toThrow("Network unavailable");
   });
 });
+describe("session requests", () => {
+  const response = (data, status = 200) => ({
+    ok: status >= 200 && status < 300, status, json: async () => data,
+  });
+
+  it("restores a session, rotates CSRF after login and logout, and surfaces expiry", async () => {
+    const fetch = vi.fn()
+      .mockResolvedValueOnce(response({ username: "owner", canAccessBusiness: true }))
+      .mockResolvedValueOnce(response({ csrfToken: "initial" }))
+      .mockResolvedValueOnce(response({ csrfToken: "signed-in" }))
+      .mockResolvedValueOnce(response({ username: "owner", canAccessBusiness: true }))
+      .mockResolvedValueOnce(response({ csrfToken: "signed-out" }))
+      .mockResolvedValueOnce(response({ error: "Please sign in." }, 401))
+      .mockResolvedValueOnce(response({ message: "Registration successful." }, 201));
+
+    vi.stubGlobal("fetch", fetch);
+    const { currentUser, signIn, signOut, register } = await import("../auth/session");
+
+    expect(await currentUser()).toEqual({ username: "owner", canAccessBusiness: true });
+    expect(await signIn({ username: "owner", password: "example" })).toMatchObject({ username: "owner" });
+    expect(fetch.mock.calls[1][0]).toBe("/api/auth/csrf/");
+    expect(fetch.mock.calls[2][1]).toMatchObject({
+      credentials: "same-origin", method: "POST", headers: {
+        "X-CSRFToken": "initial", "Content-Type": "application/json",
+      },
+    });
+    await signOut();
+    expect(fetch.mock.calls[4][1].headers["X-CSRFToken"]).toBe("signed-in");
+    expect(await currentUser()).toBeNull();
+    await register({ username: "new-owner", email: "owner@example.test", password1: "one", password2: "one" });
+    expect(fetch.mock.calls[6][1].headers["X-CSRFToken"]).toBe("signed-out");
+    expect(JSON.parse(fetch.mock.calls[6][1].body).username).toBe("new-owner");
+  });
+
+  it("preserves validation errors and requests a session check on a business 403", async () => {
+    const { errorMessage, sessionEvents } = await import("./api");
+    const event = vi.fn();
+    sessionEvents.addEventListener("check", event, { once: true });
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(response({
+      errors: { password2: [{ message: "Passwords do not match." }] },
+    }, 400)).mockResolvedValueOnce(response({ detail: "Permission denied." }, 403)));
+
+    await apiRequest("auth/register/").catch((error) => {
+      expect(errorMessage(error)).toBe("Confirm password: Passwords do not match.");
+    });
+    await expect(apiRequest("inventory/")).rejects.toMatchObject({ status: 403 });
+    expect(event).toHaveBeenCalledOnce();
+  });
+});

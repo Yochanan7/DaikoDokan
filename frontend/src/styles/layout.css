@@ -94,3 +94,12 @@
     padding: var(--space-md);
   }
 }
+.nav-link { font-weight: 500; }
+.nav-link.active { font-weight: 700; }
+.app-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+.shop-switch, .account-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.shop-switch select { width: auto; max-width: min(65vw, 280px); }
+.account-actions span { overflow-wrap: anywhere; max-width: 45vw; font-size: .9rem; }
+@media (max-width: 768px) {
+  .app-header { padding-inline: var(--space-md); }
+}
