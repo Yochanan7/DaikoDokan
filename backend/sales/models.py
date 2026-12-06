@@ -83,42 +83,6 @@ class Product(models.Model):
         return self.name
 
 
-class Meta:
-    constraints = [
-        # Preserve the existing monetary validation.
-        models.CheckConstraint(
-            condition=models.Q(price__gte=0),
-            name="product_price_non_negative",
-        ),
-        # Prevent inventory from falling below zero
-        # while allowing unknown stock quantities.
-        models.CheckConstraint(
-            condition=(
-                models.Q(stock_quantity__isnull=True) | models.Q(stock_quantity__gte=0)
-            ),
-            name="product_stock_non_negative",
-        ),
-        # Require stock quantity and tracking activation
-        # to be established together.
-        models.CheckConstraint(
-            condition=(
-                models.Q(
-                    stock_quantity__isnull=True,
-                    stock_tracking_started_at__isnull=True,
-                )
-                | models.Q(
-                    stock_quantity__isnull=False,
-                    stock_tracking_started_at__isnull=False,
-                )
-            ),
-            name="product_stock_tracking_consistent",
-        ),
-    ]
-
-    def __str__(self):
-        return self.name
-
-
 class Sale(models.Model):
     shop = models.ForeignKey(Shop, on_delete=models.CASCADE, related_name="sales")
 

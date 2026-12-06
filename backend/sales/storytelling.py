@@ -37,7 +37,7 @@ def generate_sales_story(owner, **filters):
 
     # Preserve exact monetary values in the story evidence.
     evidence = {
-        "total_revenue": str(revenue),
+        "total_revenue": format(revenue, ".2f"),
         "total_units": units,
         "total_transactions": transactions,
     }
@@ -170,7 +170,7 @@ def generate_product_stories(owner, **filters):
                     message=message,
                     evidence={
                         "metric": metric,
-                        "value": (str(value) if metric == "revenue" else value),
+                        "value": (format(value, ".2f") if metric == "revenue" else value),
                         "products": [
                             {
                                 "id": p["product_id"],
@@ -212,9 +212,9 @@ def generate_comparison_story(owner, **filters):
     # Preserve exact financial values and reporting dates
     # for future dashboard display and verification.
     evidence = {
-        "current_revenue": str(current_revenue),
-        "previous_revenue": str(previous_revenue),
-        "revenue_difference": str(difference),
+        "current_revenue": format(current_revenue, ".2f"),
+        "previous_revenue": format(previous_revenue, ".2f"),
+        "revenue_difference": format(difference, ".2f"),
         "growth_percentage": (str(growth) if growth is not None else None),
         "current_start": current["start_date"].isoformat(),
         "current_end": current["end_date"].isoformat(),
@@ -351,7 +351,7 @@ def generate_period_story(owner, period="daily", **filters):
         evidence={
             "period": period,
             "recorded_periods": len(rows),
-            "highest_revenue": str(highest),
+            "highest_revenue": format(highest, ".2f"),
             "best_periods": dates,
         },
     )

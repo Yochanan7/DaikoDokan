@@ -602,4 +602,4 @@ class AnalyticsAPITest(APITestCase):
             self.assertTrue(result[section])
 
             for row in result[section]:
-                self.assertIsInstance(row["total_revenue"], str)
+                self.assertEqual(row["total_revenue"], "200.00")

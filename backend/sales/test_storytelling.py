@@ -555,10 +555,7 @@ class StorytellingAPITest(APITestCase):
 
                 evidence = response.data["sales"]["evidence"]
 
-                self.assertEqual(
-                    Decimal(evidence["total_revenue"]),
-                    Decimal(revenue),
-                )
+                self.assertEqual(evidence["total_revenue"], revenue)
 
                 for story in response.data["products"]:
 

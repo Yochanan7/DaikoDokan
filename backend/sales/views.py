@@ -233,11 +233,10 @@ class AnalyticsSummaryView(APIView):
         return Response(preserve_decimal_precision(result))
 
 
-# Preserve exact financial values when rendering
-# nested analytics results as JSON.
+# Render analytics amounts and percentages as two-decimal strings.
 def preserve_decimal_precision(value):
     if isinstance(value, Decimal):
-        return format(value, "f")
+        return format(value, ".2f")
 
     if isinstance(value, dict):
         return {key: preserve_decimal_precision(item) for key, item in value.items()}
