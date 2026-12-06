@@ -133,14 +133,26 @@ class SaleFilterSerializer(serializers.Serializer):
 
         return data
 
+# Prevent automatic conversion of strings, decimals
+# and boolean values into inventory quantities.
+class StrictQuantityField(serializers.IntegerField):
+
+    def to_internal_value(self, data):
+
+        if type(data) is not int:
+            raise serializers.ValidationError("Quantity must be an integer.")
+
+        return super().to_internal_value(data)
+
 
 class SaleItemInputSerializer(serializers.Serializer):
     product = serializers.IntegerField(min_value=1)
-    quantity = serializers.IntegerField(
+
+    # Keep sale quantities consistent with inventory validation.
+    quantity = StrictQuantityField(
         min_value=1,
         max_value=2147483647,
     )
-
 
 class SaleCreateSerializer(serializers.Serializer):
     shop = serializers.PrimaryKeyRelatedField(queryset=Shop.objects.none())
@@ -294,17 +306,6 @@ class InventorySerializer(serializers.ModelSerializer):
 
         read_only_fields = fields
 
-
-# Prevent automatic conversion of strings, decimals
-# and boolean values into inventory quantities.
-class StrictQuantityField(serializers.IntegerField):
-
-    def to_internal_value(self, data):
-
-        if type(data) is not int:
-            raise serializers.ValidationError("Quantity must be an integer.")
-
-        return super().to_internal_value(data)
 
 
 # Allow zero because a shopkeeper may begin
