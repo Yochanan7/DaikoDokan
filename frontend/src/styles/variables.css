@@ -1,0 +1,28 @@
+/* Central design tokens shared across the application. */
+:root {
+  /* Neutral colours */
+  --color-primary: #171717;
+  --color-background: #ffffff;
+  --color-surface: #f5f5f5;
+  --color-border: #e5e5e5;
+  --color-text: #171717;
+  --color-muted: #666666;
+
+  /* Business status colours */
+  --color-success: #15803d;
+  --color-warning: #b45309;
+  --color-danger: #dc2626;
+
+  /* Consistent spacing */
+  --space-xs: 4px;
+  --space-sm: 8px;
+  --space-md: 16px;
+  --space-lg: 24px;
+  --space-xl: 32px;
+
+  /* Shared typography and shape */
+  --font-family: Arial, Helvetica, sans-serif;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+}
