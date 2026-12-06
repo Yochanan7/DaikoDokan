@@ -41,9 +41,8 @@ INSTALLED_APPS = [
     "django.contrib.messages",
     "django.contrib.staticfiles",
     "rest_framework",
-
     "sales",
-    'accounts',
+    "accounts",
 ]
 
 MIDDLEWARE = [
@@ -138,13 +137,19 @@ REST_FRAMEWORK = {
     ],
 }
 
-LOGIN_URL = 'login'
-LOGIN_REDIRECT_URL = 'dashboard'
-LOGOUT_REDIRECT_URL = 'login'
+LOGIN_URL = "login"
+LOGIN_REDIRECT_URL = "dashboard"
+LOGOUT_REDIRECT_URL = "login"
 
 # Password recovery - local development
-EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
+EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
 
-DEFAULT_FROM_EMAIL = 'noreply@daikodokan.local'
+DEFAULT_FROM_EMAIL = "noreply@daikodokan.local"
 
 PASSWORD_RESET_TIMEOUT = 3600
+
+# Allow CSRF-protected requests from the local React frontend.
+CSRF_TRUSTED_ORIGINS = [
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+]
