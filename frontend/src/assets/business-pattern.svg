@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="300" height="260" viewBox="0 0 300 260">
+  <g fill="none" stroke="#111111" stroke-opacity="0.075" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Shop -->
+    <g transform="translate(30 30)"><path d="M0 10L5 0H29L34 10V15H0ZM4 15V35H30V15M13 35V23H21V35M11 0L9 10M23 0L25 10"/></g>
+    <!-- Sales chart -->
+    <g transform="translate(190 42)"><path d="M0 0V34H36M6 26L16 15L24 20L36 4M26 4H36V14"/></g>
+    <!-- Inventory -->
+    <g transform="translate(49 169)"><path d="M0 8L17 0L34 8V29L17 37L0 29ZM0 8L17 16L34 8M17 16V37M8 4L25 12"/></g>
+    <!-- Shopping cart -->
+    <g transform="translate(210 192)"><path d="M0 0H6L12 24H35L41 6H8"/><circle cx="15" cy="31" r="3"/><circle cx="32" cy="31" r="3"/></g>
+    <!-- Receipt -->
+    <g transform="translate(126 109)"><path d="M0 0H24V35L18 30L12 35L6 30L0 35ZM5 8H19M5 15H19M5 22H14"/></g>
+  </g>
+</svg>

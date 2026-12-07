@@ -154,7 +154,21 @@ tbody tr:last-child > * { border-bottom: 0; }
 .sale-line > .button { padding-inline: 9px; }
 code { overflow-wrap: anywhere; }
 
-.access-page { min-height: 100dvh; display: grid; place-items: center; background: var(--color-surface); }
+.access-page {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  background-color: var(--color-surface);
+  background-image: url("./assets/business-pattern.svg");
+  background-repeat: repeat;
+  background-size: 300px 260px;
+}
+
+@media (max-width: 600px) {
+  .access-page {
+    background-size: 240px 208px;
+  }
+}
 .access-panel { width: min(100%, 425px); display: grid; gap: var(--space-md); }
 .access-panel .brand { margin: 0; font-size: 1rem; }
 .access-panel h1 { margin-bottom: 3px; }
