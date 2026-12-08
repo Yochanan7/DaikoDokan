@@ -2,16 +2,27 @@ import { useState } from "react";
 import { Link, useOutletContext } from "react-router-dom";
 import DateFilters from "../components/DateFilters";
 import { Feedback } from "../components/Feedback";
+import StockOverview from "../components/StockOverview";
 import { read, withFilters } from "../services/business";
 import { useResource } from "../services/useResource";
 import Analytics from "./Analytics";
 import Stories from "./Stories";
 
 export default function Dashboard() {
-  const { shops } = useOutletContext();
+  const { shop, shops } = useOutletContext();
   const [dates, setDates] = useState({});
   const analytics = useResource(shops.length ? withFilters("analytics/summary/", dates) : null, read);
   const stories = useResource(shops.length ? withFilters("analytics/stories/", dates) : null, read);
+
+  const inventory = useResource(shop ? "inventory/" : null, read);
+  const stock = inventory.data?.filter((product) => product.shop === shop.id);
+
+  const insights = (
+    <>
+      <Feedback loading={stories.loading} error={stories.error} retry={stories.refresh} />
+      {stories.data && <Stories data={stories.data} />}
+    </>
+  );
 
   return (
     <div className="stack page">
@@ -22,9 +33,10 @@ export default function Dashboard() {
       {shops.length ? (
         <>
           <Feedback loading={analytics.loading} error={analytics.error} retry={analytics.refresh} />
-          {analytics.data && <Analytics data={analytics.data} />}
-          <Feedback loading={stories.loading} error={stories.error} retry={stories.refresh} />
-          {stories.data && <Stories data={stories.data} />}
+          {analytics.data && <Analytics data={analytics.data}>{insights}</Analytics>}
+          {analytics.error && insights}
+          <Feedback loading={inventory.loading} error={inventory.error} retry={inventory.refresh} />
+          {stock && <StockOverview products={stock} shopName={shop.name} inventoryLink />}
         </>
       ) : (
         <section className="panel stack">

@@ -8,7 +8,8 @@
   --color-text: #171717;
   --color-muted: #666666;
 
-  /* Business status colours */
+  /* Analytics and business status colours */
+  --color-analytics: #1756a9;
   --color-success: #15803d;
   --color-warning: #b45309;
   --color-danger: #dc2626;

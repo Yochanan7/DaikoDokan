@@ -1,7 +1,9 @@
 import { lazy, Suspense, useState } from "react";
-import { ArrowDownRight, ArrowUpRight, Minus } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, ChartNoAxesColumnIncreasing, Minus, Trophy } from "lucide-react";
 import { Feedback } from "../components/Feedback";
-import { dateLabel, money, quantity } from "../services/business";
+import ValueBar from "../components/ValueBar";
+import ProductCharts from "./ProductCharts";
+import { dateLabel, money, quantity, unitsLabel } from "../services/business";
 
 const RevenueChart = lazy(() => import("./RevenueChart"));
 
@@ -11,7 +13,7 @@ function Metric({ label, value }) {
 
 const trends = {
   increasing: { icon: ArrowUpRight, tone: "success", label: "Revenue increased" },
-  decreasing: { icon: ArrowDownRight, tone: "warning", label: "Revenue decreased" },
+  decreasing: { icon: ArrowDownRight, tone: "danger", label: "Revenue decreased" },
   stable: { icon: Minus, tone: "neutral", label: "Revenue unchanged" },
 };
 
@@ -21,16 +23,30 @@ function Comparison({ comparison }) {
   }
   const { icon: Icon, tone, label } = trends[comparison.trend];
 
+  const periods = [
+    ["Previous period", comparison.previous_period, "neutral"],
+    ["Current period", comparison.current_period, tone === "neutral" ? "analytics" : tone],
+  ];
+  const largest = Math.max(...periods.map(([, period]) => Number(period.total_revenue)));
+  const growth = comparison.growth_percentage;
+  const percent = growth === null ? null : `${Number(growth) > 0 ? "+" : ""}${growth}%`;
+
   return (
     <div className="stack">
-      <span className={`badge self-start ${tone}`}><Icon size={16} aria-hidden="true" />{label}</span>
-      <dl className="metric-grid">
-        <Metric label="Previous period" value={money(comparison.previous_period.total_revenue)} />
-        <Metric label="Revenue change" value={money(comparison.revenue_difference)} />
-        <Metric label="Percentage change" value={comparison.growth_percentage === null ? "—" : `${comparison.growth_percentage}%`} />
-      </dl>
-      <p>{dateLabel(comparison.previous_period.start_date)} to {dateLabel(comparison.previous_period.end_date)}
-        {comparison.growth_percentage === null ? " · Previous period had no revenue." : ""}</p>
+      <div className="section-head">
+        <span className={`badge ${tone}`}><Icon size={16} aria-hidden="true" />{label}{percent && ` · ${percent}`}</span>
+        <p>Revenue change <strong>{money(comparison.revenue_difference)}</strong></p>
+      </div>
+      <ul className="comparison-bars" aria-label="Previous and current period revenue">
+        {periods.map(([name, period, color]) => (
+          <li key={name}>
+            <ValueBar label={name} displayValue={money(period.total_revenue)}
+              ratio={largest ? Number(period.total_revenue) / largest : 0} tone={color} />
+            <p>{dateLabel(period.start_date)} to {dateLabel(period.end_date)}</p>
+          </li>
+        ))}
+      </ul>
+      {growth === null && <p>Percentage change is unavailable because the previous period had no revenue.</p>}
     </div>
   );
 }
@@ -64,12 +80,50 @@ function Reporting({ data }) {
   );
 }
 
-export default function Analytics({ data }) {
+function ProductHighlight({ label, product, format, icon: Icon, tone }) {
+  return (
+    <div className={`panel product-highlight ${tone}`}>
+      <Icon className={`highlight-icon ${tone}`} size={22} aria-hidden="true" />
+      <dl>
+        <dt>{label}</dt>
+        <dd>{product ? <><strong>{product.product__name}</strong><span>{format(product)}</span></>
+          : <span>No product sales in this date range.</span>}</dd>
+      </dl>
+    </div>
+  );
+}
+
+function DailyRevenue({ rows }) {
+  return (
+    <section className="panel stack">
+      <h2>Daily revenue</h2>
+      {rows.length ? (
+        <>
+          <p>Recorded revenue in NPR by date in Nepal.</p>
+          {rows.length === 1 && (
+            <p><strong>{money(rows[0].total_revenue)}</strong> on {dateLabel(rows[0].day)}.
+              One day of sales has been recorded in this date range.</p>
+          )}
+          <Suspense fallback={<Feedback loading />}><RevenueChart rows={rows} /></Suspense>
+          <details className="chart-details">
+            <summary>View daily revenue values</summary>
+            <div className="table-scroll">
+              <table aria-label="Daily revenue values">
+                <thead><tr><th>Date</th><th>Revenue</th></tr></thead>
+                <tbody>{rows.map((row) => (
+                  <tr key={row.day}><th scope="row">{dateLabel(row.day)}</th><td>{money(row.total_revenue)}</td></tr>
+                ))}</tbody>
+              </table>
+            </div>
+          </details>
+        </>
+      ) : <Feedback>No sales in this date range.</Feedback>}
+    </section>
+  );
+}
+
+export default function Analytics({ data, children }) {
   const performance = data.product_performance;
-  const products = [
-    ["Most units sold", performance.highest_by_quantity],
-    ["Fewest units sold", performance.lowest_by_quantity],
-  ];
 
   return (
     <>
@@ -78,30 +132,19 @@ export default function Analytics({ data }) {
         <Metric label="Transactions" value={quantity(data.summary.total_transactions)} />
         <Metric label="Units sold" value={quantity(data.summary.total_units)} />
       </dl>
-      <div className="split analytics-split">
-        <section className="panel stack">
-          <h2>Daily revenue</h2>
-          {data.daily_revenue.length ? (
-            <Suspense fallback={<Feedback loading />}><RevenueChart rows={data.daily_revenue} /></Suspense>
-          ) : <Feedback>No sales in this date range.</Feedback>}
-        </section>
-        <section className="panel stack">
-          <h2>Product performance</h2>
-          <p>Based on products with recorded sales.</p>
-          <dl className="stack">
-            {products.map(([label, product]) => (
-              <div className="product-stat" key={label}>
-                <dt>{label}</dt>
-                <dd>{product ? <><strong>{product.product__name}</strong><span>{quantity(product.total_units)} units · {money(product.total_revenue)}</span></> : "—"}</dd>
-              </div>
-            ))}
-          </dl>
-        </section>
-      </div>
+      <section className="split chart-grid" aria-label="Product highlights">
+        <ProductHighlight label="Best-selling product" product={performance.highest_by_quantity}
+          format={(product) => `${unitsLabel(product.total_units)} sold`} icon={Trophy} tone="success" />
+        <ProductHighlight label="Highest-revenue product" product={performance.highest_by_revenue}
+          format={(product) => `${money(product.total_revenue)} in sales`} icon={ChartNoAxesColumnIncreasing} tone="analytics" />
+      </section>
+      <ProductCharts ranking={data.product_ranking} bestSellerId={performance.highest_by_quantity?.product_id} />
+      <DailyRevenue rows={data.daily_revenue} />
       <section className="panel stack">
         <h2>Previous-period comparison</h2>
         <Comparison comparison={data.comparison} />
       </section>
+      {children}
       <Reporting data={data} />
     </>
   );

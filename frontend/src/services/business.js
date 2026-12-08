@@ -17,6 +17,7 @@ const timeFormat = new Intl.DateTimeFormat("en-NP", {
 
 export const money = (value) => currency.format(value);
 export const quantity = (value) => integer.format(value);
+export const unitsLabel = (value) => `${quantity(value)} ${value === 1 ? "unit" : "units"}`;
 export const dateLabel = (value) => dateFormat.format(new Date(value));
 export const timestamp = (value) => timeFormat.format(new Date(value));
 

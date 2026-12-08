@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, useOutletContext } from "react-router-dom";
 import { Feedback } from "../components/Feedback";
 import StockBadge from "../components/StockBadge";
+import StockOverview from "../components/StockOverview";
 import { LOW_STOCK, MAX_QUANTITY, quantity, read, timestamp, wholeQuantity, write } from "../services/business";
 import { useResource } from "../services/useResource";
 
@@ -87,6 +88,7 @@ function ShopInventory({ shop }) {
 
   return (
     <>
+      {list && <StockOverview products={list} shopName={shop.name} />}
       <section className="panel stack">
         <div className="section-head"><h2>Stock in {shop.name}</h2><p>Low stock means {LOW_STOCK} units or fewer.</p></div>
         <Feedback loading={inventory.loading} error={inventory.error} retry={inventory.refresh} />
