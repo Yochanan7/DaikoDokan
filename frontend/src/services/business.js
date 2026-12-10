@@ -61,3 +61,19 @@ export function saleTotal(items, priceField = "unit_price") {
   }, 0n);
   return `${total / 100n}.${String(total % 100n).padStart(2, "0")}`;
 }
+
+// A barcode scan changes the draft only. Django still confirms the sale.
+export function addScannedProduct(lines, product, newId) {
+  const id = String(product.id);
+  const matching = lines.filter((line) => line.product === id);
+  if (matching.length > 1) throw new Error("Combine duplicate product rows before scanning again.");
+  if (matching.length === 1) {
+    const count = wholeQuantity(matching[0].quantity);
+    if (count === null || count >= MAX_QUANTITY) throw new Error("Check the existing product quantity.");
+    return lines.map((line) => line.id === matching[0].id ? { ...line, quantity: String(count + 1) } : line);
+  }
+  const empty = lines.find((line) => !line.product);
+  if (empty) return lines.map((line) => line.id === empty.id ? { ...line, product: id, quantity: "1" } : line);
+  if (lines.length >= 100) throw new Error("A sale can contain at most 100 products.");
+  return [...lines, { id: newId, product: id, quantity: "1" }];
+}

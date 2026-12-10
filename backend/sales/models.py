@@ -31,6 +31,13 @@ class Product(models.Model):
         max_digits=10,
         decimal_places=2,
     )
+    barcode = models.CharField(
+        max_length=64,
+        null=True,
+        blank=True,
+        default=None,
+        db_collation="utf8mb4_bin",
+    )
     created_at = models.DateTimeField(auto_now_add=True)
 
     # Distinguish unknown inventory from zero stock.
@@ -49,6 +56,10 @@ class Product(models.Model):
 
     class Meta:
         constraints = [
+            models.UniqueConstraint(
+                fields=["shop", "barcode"],
+                name="unique_shop_product_barcode",
+            ),
             # Preserve the original price constraint.
             models.CheckConstraint(
                 condition=models.Q(price__gte=0),
@@ -78,6 +89,10 @@ class Product(models.Model):
                 name="product_stock_tracking_consistent",
             ),
         ]
+
+    def save(self, *args, **kwargs):
+        self.barcode = (self.barcode or "").strip() or None
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return self.name

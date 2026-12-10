@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, useOutletContext } from "react-router-dom";
 import { Feedback } from "../components/Feedback";
+import BarcodeCamera from "../components/BarcodeCamera";
 import { money, read, write } from "../services/business";
 import { useResource } from "../services/useResource";
 
@@ -33,11 +34,25 @@ function ShopForm({ onCreate }) {
 
 function ProductForm({ shop, product, onSave, onCancel }) {
   const [state, setState] = useState({});
+  const [barcode, setBarcode] = useState(product?.barcode ?? "");
+  const [cameraOpen, setCameraOpen] = useState(false);
+
+  function captureBarcode(raw) {
+    const code = raw.trim();
+    if (!code || code.length > 64) {
+      setState({ error: "This barcode is not supported. Scan another barcode." });
+      return;
+    }
+    setBarcode(code);
+    setState({});
+  }
 
   async function submit(event) {
     event.preventDefault();
+    if (cameraOpen || state.pending) return;
     const form = event.currentTarget;
     const fields = Object.fromEntries(new FormData(form));
+    if (barcode !== (product?.barcode ?? "")) fields.barcode = barcode || null;
     setState({ pending: true });
     try {
       if (product) {
@@ -45,6 +60,7 @@ function ProductForm({ shop, product, onSave, onCancel }) {
       } else {
         await write("products/", { ...fields, shop: shop.id });
         form.reset();
+        setBarcode("");
       }
       setState({});
       onSave();
@@ -57,12 +73,24 @@ function ProductForm({ shop, product, onSave, onCancel }) {
     <section className="panel stack">
       <h2>{product ? `Edit ${product.name}` : "Add a product"}</h2>
       <Feedback error={state.error} />
-      <form className="filter-row" onSubmit={submit}>
-        <label>Product name<input name="name" defaultValue={product?.name} maxLength={150} required /></label>
-        <label>Price (NPR)<input name="price" type="number" min="0" max="99999999.99"
-          step="0.01" defaultValue={product?.price} required /></label>
-        <button className="button" disabled={state.pending}>{state.pending ? "Saving…" : product ? "Save product" : "Add product"}</button>
-        {product && <button className="button secondary" type="button" onClick={onCancel} disabled={state.pending}>Cancel</button>}
+      <form className="stack" onSubmit={submit}>
+        <div className="filter-row">
+          <label>Product name<input name="name" defaultValue={product?.name} maxLength={150} required /></label>
+          <label>Price (NPR)<input name="price" type="number" min="0" max="99999999.99"
+            step="0.01" defaultValue={product?.price} required /></label>
+        </div>
+        <div className="stack">
+          <strong>Product barcode (optional)</strong>
+          <BarcodeCamera onScan={captureBarcode} active={cameraOpen} onActiveChange={setCameraOpen}
+            disabled={state.pending} />
+          <p aria-live="polite">{barcode || "No barcode scanned yet."}</p>
+          {barcode && <button className="button secondary self-start" type="button" disabled={cameraOpen || state.pending}
+            onClick={() => setBarcode("")}>Remove barcode</button>}
+        </div>
+        <div className="filter-row">
+          <button className="button" disabled={state.pending || cameraOpen}>{state.pending ? "Saving…" : product ? "Save product" : "Add product"}</button>
+          {product && <button className="button secondary" type="button" onClick={onCancel} disabled={state.pending}>Cancel</button>}
+        </div>
       </form>
     </section>
   );
@@ -91,10 +119,10 @@ function Products({ shop }) {
         {list?.length > 0 && (
           <div className="table-scroll">
             <table aria-label="Shop products">
-              <thead><tr><th>Product</th><th>Product ID</th><th>Price</th><th>Action</th></tr></thead>
+              <thead><tr><th>Product</th><th>Product ID</th><th>Barcode</th><th>Price</th><th>Action</th></tr></thead>
               <tbody>{list.map((product) => (
                 <tr key={product.id}>
-                  <th scope="row">{product.name}</th><td>{product.id}</td><td>{money(product.price)}</td>
+                  <th scope="row">{product.name}</th><td>{product.id}</td><td>{product.barcode || "—"}</td><td>{money(product.price)}</td>
                   <td><button className="button secondary" type="button" aria-label={`Edit ${product.name}`}
                     onClick={() => { setEditing(product); setNotice(""); }}>Edit</button></td>
                 </tr>

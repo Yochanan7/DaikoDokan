@@ -9,6 +9,7 @@ from .models import Shop, Product, Sale, SaleItem
 from .serializers import (
     ShopSerializer,
     ProductSerializer,
+    BarcodeLookupSerializer,
     SaleSerializer,
     SaleItemSerializer,
     SaleFilterSerializer,
@@ -106,6 +107,20 @@ class ProductDetailView(ProductListView, generics.RetrieveUpdateAPIView):
 
     def get(self, request, *args, **kwargs):
         return self.retrieve(request, *args, **kwargs)
+
+
+class ProductBarcodeLookupView(ProductListView):
+    http_method_names = ["get", "head", "options"]
+
+    def get(self, request, *args, **kwargs):
+        validator = BarcodeLookupSerializer(data=request.query_params)
+        validator.is_valid(raise_exception=True)
+        data = validator.validated_data
+        product = get_object_or_404(
+            self.get_queryset(), shop_id=data["shop"], barcode=data["barcode"],
+        )
+        self.check_object_permissions(request, product)
+        return Response(self.get_serializer(product).data)
 
 
 # SALES API

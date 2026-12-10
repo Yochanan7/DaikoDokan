@@ -34,10 +34,10 @@ function ShopSales({ shop }) {
       <Feedback>{notice}</Feedback>
       <Feedback loading={products.loading} error={products.error} retry={products.refresh} />
       {list?.length === 0 && <p><Link className="text-link" to="/catalog">Add a product</Link> before recording or importing sales.</p>}
-      {list?.length > 0 && (
+      {list && (
         <div className="split">
           <SaleForm shop={shop} products={list} onRecord={recorded} />
-          <CSVImport shop={shop} onImport={recorded} />
+          {list.length > 0 && <CSVImport shop={shop} onImport={recorded} />}
         </div>
       )}
       <section className="panel stack">

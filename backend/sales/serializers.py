@@ -1,3 +1,4 @@
+from django.db import IntegrityError, transaction
 from rest_framework import serializers
 from .models import (
     Shop,
@@ -17,6 +18,7 @@ class ShopSerializer(serializers.ModelSerializer):
 
 
 class ProductSerializer(serializers.ModelSerializer):
+    duplicate_barcode_message = "This barcode is already registered in this shop."
 
     price = serializers.DecimalField(
         max_digits=10,
@@ -24,9 +26,42 @@ class ProductSerializer(serializers.ModelSerializer):
         min_value=0,
     )
 
+    barcode = serializers.CharField(
+        max_length=64, required=False, allow_blank=True, allow_null=True,
+    )
+
     class Meta:
         model = Product
-        fields = ["id", "shop", "name", "price"]
+        fields = ["id", "shop", "name", "price", "barcode"]
+        # Optional barcode needs explicit validation rather than an implicit
+        # required-field rule from a generated unique-together validator.
+        validators = []
+
+    def validate_barcode(self, value):
+        return (value or "").strip() or None
+
+    def _barcode_exists(self, shop, barcode):
+        if not barcode or shop is None:
+            return False
+        matches = Product.objects.filter(shop=shop, barcode=barcode)
+        if self.instance is not None:
+            matches = matches.exclude(pk=self.instance.pk)
+        return matches.exists()
+
+    def validate(self, attrs):
+        shop = attrs.get("shop", self.instance.shop_id if self.instance else None)
+        if self._barcode_exists(shop, attrs.get("barcode")):
+            raise serializers.ValidationError({"barcode": self.duplicate_barcode_message})
+        return attrs
+
+    def create(self, validated_data):
+        try:
+            with transaction.atomic():
+                return super().create(validated_data)
+        except IntegrityError:
+            if self._barcode_exists(validated_data.get("shop"), validated_data.get("barcode")):
+                raise serializers.ValidationError({"barcode": self.duplicate_barcode_message})
+            raise
 
     # Restrict shop selection to authorized owners
     # so products cannot be assigned to another business.
@@ -61,20 +96,31 @@ class ProductSerializer(serializers.ModelSerializer):
 
         updated_fields = []
 
-        for field in ("name", "price"):
+        for field in ("name", "price", "barcode"):
 
             if field in validated_data:
                 setattr(instance, field, validated_data[field])
                 updated_fields.append(field)
 
         if updated_fields:
-            instance.save(update_fields=updated_fields)
+            try:
+                with transaction.atomic():
+                    instance.save(update_fields=updated_fields)
+            except IntegrityError:
+                if self._barcode_exists(instance.shop_id, validated_data.get("barcode")):
+                    raise serializers.ValidationError({"barcode": self.duplicate_barcode_message})
+                raise
 
         # Retrieve the latest database values instead
         # of returning outdated inventory information.
         instance.refresh_from_db()
 
         return instance
+
+
+class BarcodeLookupSerializer(serializers.Serializer):
+    shop = serializers.IntegerField(min_value=1, max_value=9223372036854775807)
+    barcode = serializers.CharField(max_length=64)
 
 
 class SaleSerializer(serializers.ModelSerializer):
