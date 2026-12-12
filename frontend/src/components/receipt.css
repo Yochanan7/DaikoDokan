@@ -1,0 +1,373 @@
+@font-face {
+  font-family: "Receipt Devanagari";
+  src: url("../assets/fonts/noto-sans-devanagari.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  unicode-range: U+0900-097F, U+1CD0-1CF4, U+1CF7-1CF9, U+200C-200D, U+20A8, U+20B9, U+20F0, U+25CC, U+A830-A839, U+A8E0-A8FF, U+11B00-11B0A;
+}
+
+.receipt-card {
+  min-width: 0;
+}
+
+.receipt-history td,
+.receipt-history th {
+  padding-block: 7px;
+  vertical-align: middle;
+}
+
+.receipt-history td:nth-child(3),
+.receipt-history time {
+  white-space: nowrap;
+}
+
+.receipt-actions,
+.receipt-pagination {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.receipt-actions .button {
+  min-height: 32px;
+  padding: 4px 9px;
+}
+
+.receipt-pagination {
+  justify-content: flex-end;
+}
+
+.receipt-document {
+  font-family: "Receipt Devanagari", Arial, sans-serif;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.receipt-preview {
+  padding: 16px;
+  border: 1px solid var(--color-border, #ddd);
+  border-radius: 8px;
+}
+
+.receipt-document table {
+  width: 100%;
+  margin-top: 12px;
+  border-collapse: collapse;
+}
+
+.receipt-document tbody th {
+  font-weight: 400;
+}
+
+.receipt-document th:not(:first-child),
+.receipt-document td {
+  text-align: right;
+}
+
+.receipt-document tfoot {
+  border-top: 1px solid #777;
+  font-weight: 700;
+  display: table-row-group;
+}
+
+.receipt-print-sheet {
+  display: none;
+}
+
+@media print {
+  body:has(> .receipt-print-sheet) > :not(.receipt-print-sheet) {
+    display: none !important;
+  }
+
+  body:has(> .receipt-print-sheet) {
+    background: white;
+    color: black;
+  }
+
+  .receipt-print-sheet {
+    display: block;
+    max-width: 185mm;
+    margin: 6mm auto;
+  }
+
+  .receipt-print-sheet tr {
+    break-inside: avoid;
+  }
+}
+
+.public-receipt {
+  max-width: 680px;
+  margin: 0 auto;
+  padding: 18px;
+}
+
+.public-receipt .receipt-document {
+  font-size: 0.9rem;
+}
+
+
+/* receipt-organized-v1 */
+
+.receipt-organized {
+  grid-column: 1 / -1;
+  gap: 18px;
+}
+
+.ro-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.ro-header h2 {
+  margin: 0;
+  font-size: 23px;
+  letter-spacing: -.5px;
+}
+
+.ro-header p {
+  margin: 5px 0 0;
+  font-size: 13px;
+  color: #737373;
+}
+
+.ro-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.ro-summary > div {
+  border: 1px solid #e5e5e5;
+  border-radius: 10px;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ro-summary span {
+  font-size: 12px;
+  color: #737373;
+}
+
+.ro-summary strong {
+  font-size: clamp(16px, 2vw, 25px);
+  letter-spacing: -.6px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ro-tabs {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+  background: #f5f5f5;
+  padding: 5px;
+  border-radius: 9px;
+}
+
+.ro-tabs button {
+  border: 0;
+  background: transparent;
+  color: #666;
+  padding: 10px 15px;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ro-tabs button.active {
+  background: #171717;
+  color: white;
+}
+
+.ro-filter-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ro-search-row {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.ro-search {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center;
+  flex: 1;
+  gap: 10px;
+  min-width: 0;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  padding: 0 12px;
+  color: #777;
+}
+
+.ro-search input {
+  border: 0 !important;
+  background: transparent;
+  box-shadow: none !important;
+  width: 100%;
+  min-width: 0;
+  padding: 12px 0;
+}
+
+.ro-search:focus-within {
+  outline: 2px solid #777;
+  outline-offset: 2px;
+}
+
+.ro-advanced {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+  padding: 15px;
+  background: #f8f8f8;
+  border: 1px solid #e5e5e5;
+  border-radius: 9px;
+}
+
+.ro-advanced[hidden] {
+  display: none !important;
+}
+
+.ro-group {
+  border: 1px solid #e5e5e5;
+  border-radius: 10px;
+  overflow: visible;
+}
+
+.ro-group-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  border: 0;
+  padding: 16px;
+  background: #f6f6f6;
+  color: #171717;
+  border-radius: 9px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ro-date,
+.ro-receipt-info {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  gap: 4px;
+}
+
+.ro-date span,
+.ro-receipt-info time {
+  color: #737373;
+  font-size: 12px;
+}
+
+.ro-receipt-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border-top: 1px solid #eee;
+}
+
+.ro-receipt-row:hover {
+  background: #fafafa;
+}
+
+.ro-receipt-icon {
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  background: #f5f5f5;
+  border-radius: 8px;
+}
+
+.ro-amount {
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ro-action-wrap {
+  position: relative;
+}
+
+.ro-more {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  color: #333;
+  cursor: pointer;
+}
+
+.ro-more:hover {
+  border-color: #ddd;
+  background: #f4f4f4;
+}
+
+.ro-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 5px);
+  width: 190px;
+  padding: 5px;
+  border: 1px solid #ddd;
+  border-radius: 9px;
+  background: white;
+  box-shadow: 0 8px 24px #00000012;
+  z-index: 30;
+}
+
+.ro-menu button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 11px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: #222;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ro-menu button:hover {
+  background: #f3f3f3;
+}
+
+.ro-footer {
+  color: #737373;
+  font-size: 12px;
+  text-align: center;
+}
+
+@media (max-width: 600px) {
+  .ro-summary { gap: 6px; }
+  .ro-summary > div { padding: 10px; }
+  .ro-summary strong { font-size: 14px; }
+  .ro-summary span { font-size: 10px; }
+  .ro-search-row { flex-wrap: wrap; }
+  .ro-search { flex-basis: 100%; }
+  .ro-group-heading { padding: 12px; gap: 8px; font-size: 12px; }
+  .ro-receipt-row { padding: 12px; gap: 8px; }
+  .ro-amount { font-size: 12px; }
+  .ro-receipt-icon { width: 32px; height: 32px; }
+  .ro-tabs button { padding: 8px 10px; font-size: 12px; }
+}
+

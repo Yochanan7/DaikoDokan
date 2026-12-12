@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { Link, useOutletContext } from "react-router-dom";
 import { Feedback } from "../components/Feedback";
-import BarcodeCamera from "../components/BarcodeCamera";
+import ProductForm from "../components/ProductForm";
 import { money, read, write } from "../services/business";
 import { useResource } from "../services/useResource";
 
-function ShopForm({ onCreate }) {
+export function ShopForm({ onCreate }) {
   const [state, setState] = useState({});
 
   async function submit(event) {
@@ -32,75 +32,16 @@ function ShopForm({ onCreate }) {
   );
 }
 
-function ProductForm({ shop, product, onSave, onCancel }) {
-  const [state, setState] = useState({});
-  const [barcode, setBarcode] = useState(product?.barcode ?? "");
-  const [cameraOpen, setCameraOpen] = useState(false);
-
-  function captureBarcode(raw) {
-    const code = raw.trim();
-    if (!code || code.length > 64) {
-      setState({ error: "This barcode is not supported. Scan another barcode." });
-      return;
-    }
-    setBarcode(code);
-    setState({});
-  }
-
-  async function submit(event) {
-    event.preventDefault();
-    if (cameraOpen || state.pending) return;
-    const form = event.currentTarget;
-    const fields = Object.fromEntries(new FormData(form));
-    if (barcode !== (product?.barcode ?? "")) fields.barcode = barcode || null;
-    setState({ pending: true });
-    try {
-      if (product) {
-        await write(`products/${product.id}/`, fields, "PATCH");
-      } else {
-        await write("products/", { ...fields, shop: shop.id });
-        form.reset();
-        setBarcode("");
-      }
-      setState({});
-      onSave();
-    } catch (error) {
-      setState({ error });
-    }
-  }
-
-  return (
-    <section className="panel stack">
-      <h2>{product ? `Edit ${product.name}` : "Add a product"}</h2>
-      <Feedback error={state.error} />
-      <form className="stack" onSubmit={submit}>
-        <div className="filter-row">
-          <label>Product name<input name="name" defaultValue={product?.name} maxLength={150} required /></label>
-          <label>Price (NPR)<input name="price" type="number" min="0" max="99999999.99"
-            step="0.01" defaultValue={product?.price} required /></label>
-        </div>
-        <div className="stack">
-          <strong>Product barcode (optional)</strong>
-          <BarcodeCamera onScan={captureBarcode} active={cameraOpen} onActiveChange={setCameraOpen}
-            disabled={state.pending} />
-          <p aria-live="polite">{barcode || "No barcode scanned yet."}</p>
-          {barcode && <button className="button secondary self-start" type="button" disabled={cameraOpen || state.pending}
-            onClick={() => setBarcode("")}>Remove barcode</button>}
-        </div>
-        <div className="filter-row">
-          <button className="button" disabled={state.pending || cameraOpen}>{state.pending ? "Saving…" : product ? "Save product" : "Add product"}</button>
-          {product && <button className="button secondary" type="button" onClick={onCancel} disabled={state.pending}>Cancel</button>}
-        </div>
-      </form>
-    </section>
-  );
-}
-
 function Products({ shop }) {
   const products = useResource("products/", read);
   const [editing, setEditing] = useState(null);
+  const [search, setSearch] = useState("");
   const [notice, setNotice] = useState("");
-  const list = products.data?.filter((product) => product.shop === shop.id);
+  const list = products.data?.filter((product) =>
+    product.shop === shop.id &&
+    `${product.name} ${product.barcode || ""}`
+      .toLowerCase().includes(search.toLowerCase())
+  );
 
   function saved() {
     setNotice(editing ? "Product updated." : "Product added.");
@@ -110,12 +51,19 @@ function Products({ shop }) {
 
   return (
     <>
-      <ProductForm key={editing?.id ?? "new"} shop={shop} product={editing} onSave={saved} onCancel={() => setEditing(null)} />
+      <ProductForm key={editing?.id ?? "new"} shop={shop} product={editing} onSave={saved} onCancel={editing ? () => setEditing(null) : undefined} />
       <Feedback>{notice}</Feedback>
       <section className="panel stack">
         <div className="section-head"><h2>Products in {shop.name}</h2><Link className="text-link" to="/inventory">Manage stock</Link></div>
+        <label>Search products
+          <input
+            placeholder="Search by name or barcode"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+          />
+        </label>
         <Feedback loading={products.loading} error={products.error} retry={products.refresh} />
-        {list?.length === 0 && <Feedback>No products yet. Add your first product above.</Feedback>}
+        {list?.length === 0 && <Feedback>No matching products.</Feedback>}
         {list?.length > 0 && (
           <div className="table-scroll">
             <table aria-label="Shop products">
@@ -136,12 +84,12 @@ function Products({ shop }) {
 }
 
 export default function Catalog() {
-  const { shop, setSelected, refreshShops } = useOutletContext();
+  const { shop } = useOutletContext();
   return (
     <div className="stack page">
-      <h1>Shops & products</h1>
+      <h1>Products</h1>
       {!shop && <p>Create your first shop to add products, track stock, and record sales.</p>}
-      <ShopForm key={`shop-form-${shop?.id ?? "empty"}`} onCreate={(created) => { setSelected(created.id); refreshShops(); }} />
+      {!shop && <Link className="text-link" to="/settings">Create a shop</Link>}
       {shop && <Products key={`products-${shop.id}`} shop={shop} />}
     </div>
   );

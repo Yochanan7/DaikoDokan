@@ -5,7 +5,7 @@ import { Feedback } from "../components/Feedback";
 import { money, quantity, read, saleTotal, timestamp, withFilters } from "../services/business";
 import { useResource } from "../services/useResource";
 import CSVImport from "./CSVImport";
-import SaleForm from "./SaleForm";
+
 
 async function loadSales(path, signal) {
   const [sales, items] = await Promise.all([read(path, signal), read("sale-items/", signal)]);
@@ -36,7 +36,7 @@ function ShopSales({ shop }) {
       {list?.length === 0 && <p><Link className="text-link" to="/catalog">Add a product</Link> before recording or importing sales.</p>}
       {list && (
         <div className="split">
-          <SaleForm shop={shop} products={list} onRecord={recorded} />
+
           {list.length > 0 && <CSVImport shop={shop} onImport={recorded} />}
         </div>
       )}
@@ -65,9 +65,12 @@ export default function Sales() {
   const { shop } = useOutletContext();
   return (
     <div className="stack page">
-      <h1>Sales</h1>
+      <div className="section-head">
+        <h1>Sales</h1>
+        <Link className="button" to="/record">Record new sale</Link>
+      </div>
       {shop ? <ShopSales key={shop.id} shop={shop} />
-        : <p><Link className="text-link" to="/catalog">Create a shop</Link> to record sales.</p>}
+        : <p><Link className="text-link" to="/settings">Create a shop</Link> to record sales.</p>}
     </div>
   );
 }

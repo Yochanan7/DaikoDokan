@@ -1,0 +1,221 @@
+
+.record-muted {
+  color: #737373;
+  margin-top: 8px;
+}
+
+.record-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.record-picker,
+.record-cart {
+  min-width: 0;
+}
+
+.record-products {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 10px;
+  max-height: 420px;
+  overflow-y: auto;
+}
+
+.record-product {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px;
+  min-height: 90px;
+  border: 1px solid #dedede;
+  border-radius: 9px;
+  background: white;
+  color: #171717;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+  overflow-wrap: anywhere;
+}
+
+.record-product:hover:not(:disabled) {
+  background: #f3f3f3;
+  border-color: #171717;
+}
+
+.record-product:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+.record-product span {
+  color: #666;
+  font-size: 13px;
+}
+
+.record-cart .sale-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px;
+  padding: 12px 0;
+  border-bottom: 1px solid #e5e5e5;
+}
+
+.record-cart .sale-line label:first-child {
+  flex: 1 1 160px;
+}
+
+.record-cart .sale-line label:nth-child(2) {
+  flex: 0 1 85px;
+}
+
+.record-quantity {
+  display: flex;
+  gap: 5px;
+}
+
+.record-cart .section-head {
+  flex-wrap: wrap;
+  gap: 15px;
+  padding-top: 15px;
+}
+
+.record-cart .section-head strong {
+  display: block;
+  font-size: 28px;
+  margin-top: 6px;
+}
+
+@media (max-width: 1000px) {
+  .record-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* MINIMAL SCANNER DESIGN 01 */
+
+.record-picker {
+    padding: 28px !important;
+    border: 1px solid #e5e5e5;
+    border-radius: 12px;
+    background: #ffffff;
+    gap: 20px !important;
+    box-shadow: 0 2px 6px rgba(0,0,0,.025);
+}
+
+.record-picker h2 {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 19px;
+    font-weight: 650;
+    letter-spacing: -.5px;
+    margin: 0 0 4px;
+}
+
+.record-picker h2::before {
+    content: "";
+    display: inline-block;
+    width: 23px;
+    height: 21px;
+    background: repeating-linear-gradient(
+        90deg,
+        #191919 0px,
+        #191919 2px,
+        transparent 2px,
+        transparent 4px,
+        #191919 4px,
+        #191919 5px,
+        transparent 5px,
+        transparent 8px
+    );
+}
+
+.record-picker button {
+    min-height: 46px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    transition: background .15s, border-color .15s;
+}
+
+.record-picker button.self-start {
+    width: 100%;
+    justify-content: center;
+    align-self: stretch;
+}
+
+.record-picker button:has(svg.lucide-smartphone) {
+    width: 100%;
+    background: #191919;
+    color: #ffffff;
+    border: 1px solid #191919;
+    justify-content: center;
+}
+
+.record-picker button:has(svg.lucide-smartphone):hover {
+    background: #333333;
+}
+
+.record-picker button.secondary:not(:disabled):hover {
+    border-color: #999999;
+}
+
+.record-picker form {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    gap: 8px !important;
+    position: relative;
+    padding-top: 24px;
+    border-top: 1px solid #eeeeee;
+}
+
+.record-picker form label {
+    font-size: 12px;
+    font-weight: 500;
+    color: #666666;
+}
+
+.record-picker form input {
+    width: 100%;
+    min-height: 46px;
+    padding: 12px 14px;
+    border: 1px solid #dedede;
+    border-radius: 8px;
+    background: #fafafa;
+    font-size: 14px;
+}
+
+.record-picker form input:focus {
+    outline: 2px solid #d4d4d4;
+    outline-offset: 1px;
+    background: #ffffff;
+}
+
+.record-picker form button {
+    background: #191919;
+    color: white;
+    border: 1px solid #191919;
+    padding: 0 18px;
+    white-space: nowrap;
+}
+
+.record-picker form button:disabled {
+    opacity: .4;
+}
+
+@media (max-width: 600px) {
+    .record-picker {
+        padding: 18px !important;
+    }
+
+    .record-picker form {
+        grid-template-columns: 1fr;
+    }
+}

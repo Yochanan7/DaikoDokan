@@ -1,0 +1,29 @@
+.invoice-fields {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.invoice-source {
+  max-height: 18rem;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding-block: 8px;
+}
+
+.invoice-review input,
+.invoice-review select {
+  min-width: 6.5rem;
+  width: 100%;
+}
+
+.invoice-review tr td:first-child input,
+.invoice-review select {
+  min-width: 10rem;
+}
+
+.invoice-review td:nth-child(8) {
+  min-width: 10rem;
+}

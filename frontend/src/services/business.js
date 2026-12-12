@@ -52,14 +52,19 @@ export function saleItems(lines, products) {
   });
 }
 
+export function toPaisa(value) {
+  const [rupees, paisa = ""] = value.split(".");
+  return BigInt(rupees) * 100n + BigInt(paisa.padEnd(2, "0"));
+}
+
+export function fromPaisa(value) {
+  return `${value / 100n}.${String(value % 100n).padStart(2, "0")}`;
+}
+
 export function saleTotal(items, priceField = "unit_price") {
   // Multiply integer paisa to keep displayed totals exact at any supported quantity.
-  const total = items.reduce((sum, item) => {
-    const [rupees, paisa = ""] = item[priceField].split(".");
-    const unitPrice = BigInt(rupees) * 100n + BigInt(paisa.padEnd(2, "0"));
-    return sum + unitPrice * BigInt(item.quantity);
-  }, 0n);
-  return `${total / 100n}.${String(total % 100n).padStart(2, "0")}`;
+  return fromPaisa(items.reduce((sum, item) =>
+    sum + toPaisa(item[priceField]) * BigInt(item.quantity), 0n));
 }
 
 // A barcode scan changes the draft only. Django still confirms the sale.

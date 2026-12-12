@@ -44,7 +44,7 @@ async function getCsrfToken() {
 export async function apiRequest(endpoint, options = {}) {
   const method = (options.method || "GET").toUpperCase();
   const unsafe = !["GET", "HEAD", "OPTIONS"].includes(method);
-  const { json, ...request } = options;
+  const { json, csrf = true, ...request } = options;
 
   try {
     const data = await fetchJson(endpoint, {
@@ -53,15 +53,15 @@ export async function apiRequest(endpoint, options = {}) {
       headers: {
         ...request.headers,
         ...(json === undefined ? {} : { "Content-Type": "application/json" }),
-        ...(unsafe ? { "X-CSRFToken": await getCsrfToken() } : {}),
+        ...(unsafe && csrf ? { "X-CSRFToken": await getCsrfToken() } : {}),
       },
     });
     if (endpoint.startsWith("auth/") && data?.csrfToken) csrfToken = data.csrfToken;
     return data;
   } catch (error) {
-    if (unsafe && error.status === 403) csrfToken = undefined;
+    if (unsafe && csrf && error.status === 403) csrfToken = undefined;
     // DRF can use 403 for either an expired session or a valid permission denial.
-    if (!/^\/?auth\//.test(endpoint) && [401, 403].includes(error.status)) {
+    if (request.credentials !== "omit" && !/^\/?auth\//.test(endpoint) && [401, 403].includes(error.status)) {
       sessionEvents.dispatchEvent(new Event("check"));
     }
     throw error;

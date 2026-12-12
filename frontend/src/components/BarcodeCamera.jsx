@@ -9,7 +9,9 @@ export default function BarcodeCamera({ onScan, active, onActiveChange, disabled
   const reportResult = useEffectEvent((result, failure) => {
     onActiveChange(false);
     if (failure) setError(failure);
-    if (result) void onScan(result.getText());
+    if (result) {
+      void onScan(result.getText());
+    }
   });
 
   useEffect(() => {
@@ -32,7 +34,12 @@ export default function BarcodeCamera({ onScan, active, onActiveChange, disabled
         const { BrowserMultiFormatReader } = await import("@zxing/browser");
         if (stopped) return;
         stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: { ideal: "environment" } },
+          video: {
+            facingMode: { ideal: "environment" },
+            width: { ideal: 1920 },
+            height: { ideal: 1080 },
+            frameRate: { ideal: 30 },
+          },
           audio: false,
         });
         if (stopped) {
@@ -46,7 +53,13 @@ export default function BarcodeCamera({ onScan, active, onActiveChange, disabled
           reportResult(null, "Camera disconnected. Open it again to retry.");
         }, { once: true });
 
-        const reader = new BrowserMultiFormatReader();
+        const reader = new BrowserMultiFormatReader(
+          undefined,
+          {
+            delayBetweenScanAttempts: 100,
+            delayBetweenScanSuccess: 300,
+          }
+        );
         const scanner = await reader.decodeFromStream(stream, preview, (result, scanError, scanControls) => {
           if (stopped || (!result && retryableErrors.has(scanError?.getKind?.()))) return;
           // Accept only the first result from each explicit camera activation.
@@ -88,7 +101,7 @@ export default function BarcodeCamera({ onScan, active, onActiveChange, disabled
       {active && <>
         <video ref={video} autoPlay muted playsInline aria-label="Barcode camera preview"
           style={{ width: "100%", maxWidth: 480, borderRadius: 8 }} />
-        <p>Point the camera at one barcode. The camera closes after each scan.</p>
+        <p>Hold the barcode steady in good lighting. Slowly adjust the distance until it is clear.</p>
       </>}
       <Feedback error={error} />
     </div>

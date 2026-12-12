@@ -6,7 +6,7 @@ import StockOverview from "../components/StockOverview";
 import { LOW_STOCK, MAX_QUANTITY, quantity, read, timestamp, wholeQuantity, write } from "../services/business";
 import { useResource } from "../services/useResource";
 
-const movementLabels = { opening: "Opening stock", restock: "Restock", sale: "Sale" };
+const movementLabels = { opening: "Opening stock", restock: "Restock", sale: "Sale", adjustment: "Stocktake adjustment" };
 
 function StockAction({ product, onUpdate }) {
   const [state, setState] = useState({});
@@ -69,7 +69,7 @@ function StockDetail({ product, onUpdate, notice }) {
             <tbody>{movements.data.map((entry) => (
               <tr key={entry.id}>
                 <td>{timestamp(entry.created_at)}</td>
-                <td>{movementLabels[entry.movement_type]}</td>
+                <td>{movementLabels[entry.movement_type]}{entry.reason && <div>{entry.reason}</div>}{entry.supplier_invoice && <Link className="text-link" to={`/invoices?id=${entry.supplier_invoice}`}>Supplier invoice #{entry.supplier_invoice}</Link>}</td>
                 <td>{entry.quantity_change > 0 ? "+" : ""}{quantity(entry.quantity_change)}</td>
               </tr>
             ))}</tbody>

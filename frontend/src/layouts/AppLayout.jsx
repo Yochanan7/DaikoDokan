@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { NavLink, Outlet } from "react-router-dom";
-import { Store, LayoutDashboard, ChartNoAxesCombined, Package, Boxes, LogOut } from "lucide-react";
+import { Store, LayoutDashboard, ChartNoAxesCombined, Package, Boxes, LogOut, ScanBarcode, ScanText, Settings } from "lucide-react";
 import { useAuth } from "../auth/useAuth";
 import { Feedback } from "../components/Feedback";
 import { read } from "../services/business";
@@ -9,9 +9,12 @@ import "../styles/layout.css";
 
 const navigation = [
   { name: "Dashboard", path: "/", icon: LayoutDashboard },
+  { name: "Record", path: "/record", icon: ScanBarcode },
   { name: "Sales", path: "/sales", icon: ChartNoAxesCombined },
-  { name: "Shops & products", path: "/catalog", icon: Boxes },
+  { name: "Products", path: "/catalog", icon: Boxes },
   { name: "Inventory", path: "/inventory", icon: Package },
+  { name: "Invoice Scanner", path: "/invoices", icon: ScanText },
+  { name: "Settings", path: "/settings", icon: Settings },
 ];
 
 export default function AppLayout() {
