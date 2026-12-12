@@ -33,13 +33,13 @@ export function ShopForm({ onCreate }) {
 }
 
 function Products({ shop }) {
-  const products = useResource("products/", read);
+  const products = useResource(`products/?shop=${shop.id}`, read);
   const [editing, setEditing] = useState(null);
   const [search, setSearch] = useState("");
   const [notice, setNotice] = useState("");
   const list = products.data?.filter((product) =>
     product.shop === shop.id &&
-    `${product.name} ${product.barcode || ""}`
+    `${product.name} ${product.barcode || ""} ${product.menu_category || ""}`
       .toLowerCase().includes(search.toLowerCase())
   );
 
@@ -51,13 +51,13 @@ function Products({ shop }) {
 
   return (
     <>
-      <ProductForm key={editing?.id ?? "new"} shop={shop} product={editing} onSave={saved} onCancel={editing ? () => setEditing(null) : undefined} />
+      <ProductForm key={editing?.id ?? "new"} shop={shop} products={products.data ?? []} product={editing} onSave={saved} onCancel={editing ? () => setEditing(null) : undefined} />
       <Feedback>{notice}</Feedback>
       <section className="panel stack">
         <div className="section-head"><h2>Products in {shop.name}</h2><Link className="text-link" to="/inventory">Manage stock</Link></div>
         <label>Search products
           <input
-            placeholder="Search by name or barcode"
+            placeholder="Name, barcode or category"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
           />
@@ -67,10 +67,10 @@ function Products({ shop }) {
         {list?.length > 0 && (
           <div className="table-scroll">
             <table aria-label="Shop products">
-              <thead><tr><th>Product</th><th>Product ID</th><th>Barcode</th><th>Price</th><th>Action</th></tr></thead>
+              <thead><tr><th>Product</th><th>Product ID</th><th>Barcode</th><th>Menu category</th><th>Price</th><th>Action</th></tr></thead>
               <tbody>{list.map((product) => (
                 <tr key={product.id}>
-                  <th scope="row">{product.name}</th><td>{product.id}</td><td>{product.barcode || "—"}</td><td>{money(product.price)}</td>
+                  <th scope="row">{product.name}</th><td>{product.id}</td><td>{product.barcode || "—"}</td><td>{product.menu_category || "—"}</td><td>{money(product.price)}</td>
                   <td><button className="button secondary" type="button" aria-label={`Edit ${product.name}`}
                     onClick={() => { setEditing(product); setNotice(""); }}>Edit</button></td>
                 </tr>

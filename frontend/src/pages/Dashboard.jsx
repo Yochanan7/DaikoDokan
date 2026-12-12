@@ -11,10 +11,10 @@ import Stories from "./Stories";
 export default function Dashboard() {
   const { shop, shops } = useOutletContext();
   const [dates, setDates] = useState({});
-  const analytics = useResource(shops.length ? withFilters("analytics/summary/", dates) : null, read);
-  const stories = useResource(shops.length ? withFilters("analytics/stories/", dates) : null, read);
+  const analytics = useResource(shop ? withFilters("analytics/summary/", { ...dates, shop: shop.id }) : null, read);
+  const stories = useResource(shop ? withFilters("analytics/stories/", { ...dates, shop: shop.id }) : null, read);
 
-  const inventory = useResource(shop ? "inventory/" : null, read);
+  const inventory = useResource(shop ? `inventory/?shop=${shop.id}` : null, read);
   const stock = inventory.data?.filter((product) => product.shop === shop.id);
 
   const insights = (
@@ -27,7 +27,7 @@ export default function Dashboard() {
   return (
     <div className="stack page">
       <div className="section-head">
-        <div><h1>Business overview</h1><p>Sales and insights across your accessible shops.</p></div>
+        <div><h1>Business overview</h1><p>{shop ? `Sales and insights for ${shop.name}.` : "Select a shop to see sales."}</p></div>
         {shops.length > 0 && <DateFilters key={JSON.stringify(dates)} dates={dates} apply={setDates} />}
       </div>
       {shops.length ? (
@@ -42,7 +42,7 @@ export default function Dashboard() {
         <section className="panel stack">
           <h2>Set up your first shop</h2>
           <p>Once you record sales, revenue, trends, and business insights will appear here.</p>
-          <Link className="button self-start" to="/catalog">Create a shop</Link>
+          <Link className="button self-start" to="/settings">Create a shop</Link>
         </section>
       )}
     </div>

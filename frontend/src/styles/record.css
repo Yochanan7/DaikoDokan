@@ -66,11 +66,11 @@
   border-bottom: 1px solid #e5e5e5;
 }
 
-.record-cart .sale-line label:first-child {
+.record-cart .sale-line label:first-of-type {
   flex: 1 1 160px;
 }
 
-.record-cart .sale-line label:nth-child(2) {
+.record-cart .sale-line label:nth-of-type(2) {
   flex: 0 1 85px;
 }
 
@@ -93,7 +93,7 @@
 
 @media (max-width: 1000px) {
   .record-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -216,6 +216,12 @@
     }
 
     .record-picker form {
-        grid-template-columns: 1fr;
+        grid-template-columns: minmax(0, 1fr);
     }
 }
+
+.record-grid[hidden] { display: none; }
+.record-tools, .record-cart .sale-line label { min-width: 0; }
+.menu-categories { display: flex; flex-wrap: wrap; gap: 8px; }
+.menu-categories button, .record-cart strong { overflow-wrap: anywhere; }
+.dismiss-scan { background: none; border: none; justify-self: start; }

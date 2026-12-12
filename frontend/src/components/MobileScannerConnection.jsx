@@ -7,7 +7,8 @@ const terminal = new Set(["closed", "expired", "unavailable"]);
 const connectionText = {
   waiting: "Waiting for the phone to pair",
   connected: "Mobile scanner connected",
-  offline: "Mobile scanner offline. Reopen the scanner app to reconnect.",
+  offline: "Scanner offline. Reopen Scan & Sell and check for pending scans before checkout.",
+  draining: "Finishing pending scans…",
   closed: "Mobile scanner disconnected",
   expired: "Scanner session expired. Connect again.",
   unavailable: "Scanner session unavailable. Connect again.",
@@ -39,7 +40,10 @@ function PairingCode({ link }) {
 
   return (
     <div className="stack mobile-pairing-code">
-      <p>Open Daiko Scanner and scan this QR code within five minutes.</p>
+      <p>Open Scan &amp; Sell and scan this QR code within five minutes.</p>
+      {new URL(link).protocol === "http:" && (
+        <p>Local connection requires ADB reverse on port {new URL(link).port || 80}. Use hosted HTTPS across networks.</p>
+      )}
       <canvas ref={canvas} width="240" height="240" aria-label="Mobile scanner pairing QR code" />
       <label>Pairing link<input value={link} readOnly onFocus={(event) => event.target.select()} /></label>
       <button type="button" className="button secondary self-start" onClick={copy}>Copy pairing link</button>
@@ -77,11 +81,12 @@ export default function MobileScannerConnection({ shop, onEvents }) {
       try {
         const data = await readPairing(id, cursor, AbortSignal.any([signal, timeout]));
         if (signal.aborted) return;
-        setStatus(data.status);
         setError("");
         const consumed = !data.events.length || consume(data.events);
         if (consumed && data.events.length) cursor = data.events.at(-1).id;
-        if (terminal.has(data.status) && consumed && !data.has_more) {
+        const drained = consumed && !data.has_more;
+        setStatus(terminal.has(data.status) && !drained ? "draining" : data.status);
+        if (terminal.has(data.status) && drained) {
           finished = true;
           return;
         }
@@ -137,8 +142,7 @@ export default function MobileScannerConnection({ shop, onEvents }) {
     setBusy(true);
     try {
       await closePairing(id);
-      setPairing(null);
-      setStatus(null);
+      // Keep polling with the original cursor until all accepted events are consumed.
       setError("");
     } catch {
       setError("Could not disconnect the scanner. Try again.");

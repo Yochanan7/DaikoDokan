@@ -25,4 +25,3 @@ export default function ReceiptDocument({ receipt, className }) {
     </article>
   );
 }
-

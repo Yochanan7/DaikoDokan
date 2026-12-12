@@ -121,3 +121,21 @@ describe("session requests", () => {
     expect(event).toHaveBeenCalledOnce();
   });
 });
+
+it("combines a request deadline with caller cancellation", async () => {
+  const timer = vi.spyOn(AbortSignal, "timeout");
+  const controller = new AbortController();
+  const mock = vi.fn().mockResolvedValue({ ok: true, status: 204 });
+  vi.stubGlobal("fetch", mock);
+  try {
+    await apiRequest("sales/", { signal: controller.signal });
+    const { signal, redirect } = mock.mock.calls[0][1];
+    expect(timer).toHaveBeenCalledWith(20000);
+    expect(redirect).toBe("error");
+    expect(signal.aborted).toBe(false);
+    controller.abort();
+    expect(signal.aborted).toBe(true);
+  } finally {
+    timer.mockRestore();
+  }
+});

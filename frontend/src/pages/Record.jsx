@@ -8,7 +8,7 @@ import SaleForm from "./SaleForm";
 import "../styles/record.css";
 
 function RetailRecord({ shop }) {
-  const products = useResource("products/", read);
+  const products = useResource(`products/?shop=${shop.id}`, read);
   const [lastSale, setLastSale] = useState(null);
   const list = products.data?.filter(
     (product) => product.shop === shop.id
@@ -22,15 +22,6 @@ function RetailRecord({ shop }) {
         error={products.error}
         retry={products.refresh}
       />
-      {list?.length === 0 && (
-        <section className="panel stack">
-          <h2>No products yet</h2>
-          <p>Register your products before recording sales.</p>
-          <Link className="text-link" to="/catalog">
-            Add products
-          </Link>
-        </section>
-      )}
       {list && (
         <SaleForm
           shop={shop}
@@ -52,7 +43,7 @@ export default function Record() {
       <div>
         <h1>Record</h1>
         <p className="record-muted">
-          Scan product barcodes to record a customer purchase.
+          Scan a barcode or tap a menu item, then review and confirm the sale.
         </p>
       </div>
       {shop ? (

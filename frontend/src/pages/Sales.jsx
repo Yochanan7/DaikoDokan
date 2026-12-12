@@ -8,7 +8,7 @@ import CSVImport from "./CSVImport";
 
 
 async function loadSales(path, signal) {
-  const [sales, items] = await Promise.all([read(path, signal), read("sale-items/", signal)]);
+  const [sales, items] = await Promise.all([read(path, signal), read(path.replace(/^sales\//, "sale-items/"), signal)]);
   const bySale = new Map(sales.map((sale) => [sale.id, []]));
   for (const item of items) bySale.get(item.sale)?.push(item);
   return sales.map((sale) => {
@@ -20,7 +20,7 @@ async function loadSales(path, signal) {
 function ShopSales({ shop }) {
   const [dates, setDates] = useState({});
   const [notice, setNotice] = useState("");
-  const products = useResource("products/", read);
+  const products = useResource(`products/?shop=${shop.id}`, read);
   const sales = useResource(withFilters("sales/", { shop: shop.id, ...dates }), loadSales);
   const list = products.data?.filter((product) => product.shop === shop.id);
 

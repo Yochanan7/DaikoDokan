@@ -7,7 +7,7 @@ import { write } from "../services/business";
 
 const CAPTURED = "Barcode captured successfully";
 
-export default function ProductForm({ shop, product, initialBarcode = "", onSave, onCancel }) {
+export default function ProductForm({ shop, product, products = [], initialBarcode = "", onSave, onCancel }) {
   const [state, setState] = useState({});
   const [barcode, setBarcode] = useState(product?.barcode ?? initialBarcode);
   const [capture, setCapture] = useState(initialBarcode ? { id: "initial" } : null);
@@ -56,6 +56,8 @@ export default function ProductForm({ shop, product, initialBarcode = "", onSave
     const fields = Object.fromEntries(new FormData(form));
     const code = fields.barcode.trim();
     delete fields.barcode;
+    if (fields.opening_quantity === "") delete fields.opening_quantity;
+    else if (!product) fields.opening_quantity = Number(fields.opening_quantity);
     if (code !== (product?.barcode ?? "")) fields.barcode = code || null;
     submitting.current = true;
     setState({ pending: true });
@@ -88,6 +90,20 @@ export default function ProductForm({ shop, product, initialBarcode = "", onSave
           <label>Price (NPR)<input name="price" type="number" min="0" max="99999999.99"
             step="0.01" defaultValue={product?.price} required /></label>
         </div>
+        <div className="filter-row">
+          <label>Menu category (optional)
+            <input name="menu_category" maxLength={60} defaultValue={product?.menu_category}
+              placeholder="e.g. Hot drinks" list="menu-categories" />
+            <datalist id="menu-categories">
+              {[...new Set(products.map((item) => item.menu_category).filter(Boolean))]
+                .map((name) => <option key={name} value={name} />)}
+            </datalist>
+          </label>
+          {!product && <label>Opening quantity (optional)
+            <input name="opening_quantity" type="number" step="1" min="0" max="2147483647" />
+          </label>}
+        </div>
+        <p>Set a category to show this item in Quick sales. Clear it to remove the menu shortcut.</p>
         <div className="stack">
           <label>Product barcode (optional)
             <input name="barcode" value={barcode} maxLength={64} autoComplete="off" disabled={state.pending}
@@ -112,7 +128,7 @@ export default function ProductForm({ shop, product, initialBarcode = "", onSave
           {onCancel && <button className="button secondary" type="button" onClick={onCancel} disabled={state.pending}>Cancel</button>}
         </div>
       </form>
-      <MobileScannerConnection shop={shop} onEvents={receiveMobileScans} />
+      {!initialBarcode && <MobileScannerConnection shop={shop} onEvents={receiveMobileScans} />}
     </section>
   );
 }

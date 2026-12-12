@@ -371,3 +371,20 @@
   .ro-tabs button { padding: 8px 10px; font-size: 12px; }
 }
 
+.ro-summary > div,
+.ro-date,
+.ro-receipt-info,
+.ro-group-heading strong,
+.ro-amount {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 520px) {
+  .ro-summary { grid-template-columns: 1fr; }
+  .ro-summary > div { flex-direction: row; justify-content: space-between; align-items: center; }
+  .ro-summary span { font-size: 12px; }
+  .ro-receipt-icon { display: none; }
+  .ro-search-row .ro-search { flex: 1 1 100%; }
+  .receipt-document th, .receipt-document td { padding: 6px 4px; white-space: normal; }
+}

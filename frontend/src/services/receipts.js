@@ -1,3 +1,4 @@
+import { beginOperation, finishOperation } from "./operations";
 import { fromPaisa, toPaisa } from "./business";
 
 export function receiptSummary(rows) {
@@ -13,42 +14,20 @@ const receiptTime = new Intl.DateTimeFormat("en-GB", {
 
 export const receiptDate = (value) => receiptTime.format(new Date(value));
 
-function checkoutStorageKey(shop) {
-  return `daiko-checkout:${shop}`;
+function cartSignature(items) {
+  return JSON.stringify(items.map(({ product, quantity }) => [product, quantity]).sort((a, b) => a[0] - b[0]));
+}
+
+export function sameCheckout(previous, items) {
+  return previous.signature === cartSignature(items);
 }
 
 export function checkoutAttempt(shop, items, previous, storage) {
-  const signature = JSON.stringify(items.map(({ product, quantity }) => [product, quantity]).sort((a, b) => a[0] - b[0]));
-  if (!previous) {
-    try {
-      previous = JSON.parse((storage ?? window.sessionStorage).getItem(checkoutStorageKey(shop)));
-    } catch {
-      // The confirmation can still be retried within the mounted form.
-    }
-  }
-  if (previous?.signature === signature && typeof previous.id === "string") return previous;
-
-  const bytes = crypto.getRandomValues(new Uint8Array(16));
-  bytes[6] = (bytes[6] & 15) | 64;
-  bytes[8] = (bytes[8] & 63) | 128;
-  const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
-  const attempt = { signature, id: `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}` };
-  try {
-    (storage ?? window.sessionStorage).setItem(checkoutStorageKey(shop), JSON.stringify(attempt));
-  } catch {
-    // Storage may be disabled in the browser.
-  }
-  return attempt;
+  return beginOperation(`daiko-checkout:${shop}`, cartSignature(items), previous, storage);
 }
 
 export function finishCheckout(shop, id, storage) {
-  try {
-    storage ??= window.sessionStorage;
-    const key = checkoutStorageKey(shop);
-    if (JSON.parse(storage.getItem(key))?.id === id) storage.removeItem(key);
-  } catch {
-    // Storage may be disabled in the browser.
-  }
+  finishOperation(`daiko-checkout:${shop}`, id, storage);
 }
 
 export function receiptFilters(form) {

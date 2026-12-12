@@ -4,10 +4,13 @@ let csrfRequest;
 
 export const sessionEvents = new EventTarget();
 
-async function fetchJson(endpoint, { headers, ...options } = {}) {
+async function fetchJson(endpoint, { headers, signal, ...options } = {}) {
+  const deadline = AbortSignal.timeout(20000);
   const response = await fetch(`${API_BASE_URL}/${endpoint.replace(/^\/+/, "")}`, {
     credentials: "same-origin",
     ...options,
+    signal: signal ? AbortSignal.any([signal, deadline]) : deadline,
+    redirect: "error",
     headers: { Accept: "application/json", ...headers },
   });
   if (response.status === 204) return null;
@@ -16,6 +19,7 @@ async function fetchJson(endpoint, { headers, ...options } = {}) {
   try {
     data = await response.json();
   } catch {
+    deadline.throwIfAborted();
     // Django can return an HTML error page when middleware blocks a request.
   }
   if (!response.ok) {
@@ -86,6 +90,7 @@ function messages(value) {
 
 export function errorMessage(error) {
   if (typeof error === "string") return error;
+  if (error.name === "TimeoutError") return "The server took too long. Check the result before retrying.";
   if (error.status >= 500) return "The server is unavailable. Try again shortly.";
   const detail = error.data?.errors ?? error.data?.error ?? error.data?.detail ?? error.data;
   return messages(detail).join(" ") || (

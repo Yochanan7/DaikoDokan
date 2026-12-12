@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { checkoutAttempt, finishCheckout, receiptDate, receiptSummary, sharedReceiptLink } from "./receipts";
+import { beginOperation, finishOperation, operationRejected } from "./operations";
+import { checkoutAttempt, finishCheckout, receiptDate, receiptSummary, sameCheckout, sharedReceiptLink } from "./receipts";
 
 function memoryStorage() {
   const entries = new Map();
@@ -38,6 +39,7 @@ describe("receipts and checkout", () => {
     const storage = memoryStorage();
     const first = checkoutAttempt(10, [{ product: 1, quantity: 1 }], null, storage);
     const changedCart = [{ product: 1, quantity: 2 }];
+    expect(sameCheckout(first, changedCart)).toBe(false);
     const next = checkoutAttempt(10, changedCart, first, storage);
     expect(next.id).not.toBe(first.id);
     finishCheckout(10, first.id, storage);
@@ -49,4 +51,22 @@ it("keeps large totals exact and rounds half a paisa up for the average", () => 
   expect(receiptSummary([])).toEqual({ total: "0.00", average: "0.00" });
   expect(receiptSummary([{ total: "1000000000000000.00" }, { total: "0.01" }]))
     .toEqual({ total: "1000000000000000.01", average: "500000000000000.01" });
+});
+
+it("keeps the operation ID if a retry loses its session or encounters a gateway error", () => {
+  for (const status of [401, 403, 408, 429, 502]) {
+    expect(operationRejected({ status, data: { detail: "Unavailable" } })).toBe(false);
+  }
+  expect(operationRejected({ status: 400, data: null })).toBe(false);
+  expect(operationRejected({ status: 409, data: { code: "price_changed" } })).toBe(true);
+});
+
+it("reuses a restock ID after a lost response and rotates only on a new attempt", () => {
+  const storage = memoryStorage();
+  const key = "daiko-restock:4:17";
+  const attempt = beginOperation(key, "3", null, storage);
+  expect(beginOperation(key, "3", null, storage).id).toBe(attempt.id);
+  expect(beginOperation("daiko-restock:4:18", "3", null, storage).id).not.toBe(attempt.id);
+  finishOperation(key, attempt.id, storage);
+  expect(beginOperation(key, "3", null, storage).id).not.toBe(attempt.id);
 });
