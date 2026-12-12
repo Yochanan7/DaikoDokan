@@ -1,0 +1,486 @@
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: #f6f7f8;
+  color: #171717;
+  font-family: Arial, Helvetica, sans-serif;
+}
+
+.ct-app {
+  --green: #15803d;
+  --border: #e5e7eb;
+  min-height: 100vh;
+  display: grid;
+  grid-template-columns: 235px minmax(0, 1fr);
+}
+
+.ct-app button, .ct-app input {
+  font: inherit;
+}
+
+.ct-app button {
+  cursor: pointer;
+  transition: background .15s, border-color .15s;
+}
+
+.ct-app button:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+}
+
+.ct-app button:focus-visible,
+.ct-app input:focus-visible {
+  outline: 3px solid #86efac;
+  outline-offset: 2px;
+}
+
+.ct-sidebar {
+  background: white;
+  border-right: 1px solid var(--border);
+  padding: 26px 16px;
+  display: flex;
+  flex-direction: column;
+}
+
+.ct-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--green);
+  padding: 8px 5px 35px;
+}
+
+.ct-brand strong { font-size: 19px; }
+
+.ct-brand small, .ct-menu-item small {
+  display: block;
+  color: #777;
+  margin-top: 5px;
+}
+
+.ct-sidebar nav {
+  display: grid;
+  gap: 7px;
+}
+
+.ct-sidebar nav button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  text-align: left;
+  color: #555;
+}
+
+.ct-sidebar nav button.ct-active {
+  background: #e8f5ec;
+  color: var(--green);
+  font-weight: bold;
+}
+
+.ct-preview-label {
+  margin-top: auto;
+  padding-top: 30px;
+  color: #888;
+  font-size: 12px;
+}
+
+.ct-main { padding: 32px; min-width: 0; }
+
+.ct-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 30px;
+}
+
+.ct-header h1 {
+  margin: 7px 0 0;
+  font-size: 30px;
+  letter-spacing: -1px;
+}
+
+.ct-muted { color: #777; font-size: 14px; }
+
+.ct-status {
+  background: #e8f5ec;
+  color: var(--green);
+  padding: 8px 12px;
+  border-radius: 20px;
+  font-size: 12px;
+}
+
+.ct-sales-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 24px;
+  align-items: start;
+}
+
+.ct-panel {
+  background: white;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 22px;
+}
+
+.ct-panel h2 {
+  font-size: 19px;
+  margin: 0 0 18px;
+}
+
+.ct-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: white;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 0 14px;
+  color: #777;
+}
+
+.ct-search input {
+  border: 0;
+  width: 100%;
+  padding: 15px 0;
+  background: transparent;
+}
+
+.ct-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 20px 0;
+}
+
+.ct-filters button,
+.ct-menu-item button,
+.ct-form > button:not(.ct-primary) {
+  padding: 10px 17px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: white;
+}
+
+.ct-filters button.ct-selected {
+  background: var(--green);
+  border-color: var(--green);
+  color: white;
+}
+
+.ct-products {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
+  gap: 12px;
+}
+
+.ct-product {
+  background: white;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 18px;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  min-height: 150px;
+}
+
+.ct-product:hover {
+  border-color: var(--green);
+  background: #f5fcf7;
+}
+
+.ct-product-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  color: var(--green);
+  margin-bottom: 6px;
+}
+
+.ct-product small { color: #888; }
+.ct-product b { color: var(--green); margin-top: auto; }
+
+.ct-count {
+  background: var(--green);
+  color: white;
+  padding: 4px 9px;
+  border-radius: 20px;
+  font-size: 12px;
+}
+
+.ct-cart { position: sticky; top: 24px; }
+
+.ct-cart-header, .ct-order-row, .ct-total {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.ct-cart-header h2 { margin: 0; }
+
+.ct-icon-button {
+  border: 0;
+  background: transparent;
+  padding: 12px;
+  color: #777;
+}
+
+.ct-empty {
+  text-align: center;
+  color: #888;
+  padding: 45px 8px;
+}
+
+.ct-cart-item {
+  padding: 17px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.ct-cart-item > strong {
+  display: block;
+  margin-bottom: 12px;
+}
+
+.ct-quantity {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.ct-quantity button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  background: #f5f5f5;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+}
+
+.ct-total {
+  margin: 24px 0;
+  font-size: 14px;
+}
+
+.ct-total strong {
+  font-size: 22px;
+  color: var(--green);
+}
+
+.ct-primary {
+  width: 100%;
+  padding: 15px;
+  background: var(--green);
+  border: 0;
+  border-radius: 9px;
+  color: white;
+  font-weight: bold !important;
+  min-height: 48px;
+}
+
+.ct-primary:hover:not(:disabled) {
+  background: #166534;
+}
+
+.ct-notice {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 14px;
+  margin-top: 15px;
+  background: #e8f5ec;
+  color: var(--green);
+  border-radius: 8px;
+  font-size: 13px;
+}
+
+.ct-stats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+}
+
+.ct-stats h2 { margin: 15px 0 0; font-size: 25px; }
+
+.ct-start {
+  margin: 24px 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+
+.ct-menu-layout {
+  display: grid;
+  grid-template-columns: 320px minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+
+.ct-form { display: grid; gap: 16px; }
+
+.ct-form label {
+  display: grid;
+  gap: 8px;
+  font-size: 14px;
+}
+
+.ct-form input {
+  width: 100%;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.ct-menu-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.ct-menu-item > div { flex: 1; }
+
+@media (max-width: 1100px) {
+  .ct-app { grid-template-columns: 190px minmax(0, 1fr); }
+  .ct-main { padding: 22px; }
+  .ct-sales-layout { grid-template-columns: 1fr; }
+  .ct-cart { position: static; }
+  .ct-stats { grid-template-columns: repeat(2, 1fr); }
+  .ct-menu-layout { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 650px) {
+  .ct-app { display: block; }
+  .ct-sidebar { padding: 12px; }
+  .ct-brand { padding: 5px 0 16px; }
+  .ct-sidebar nav { display: flex; gap: 4px; }
+  .ct-sidebar nav button {
+    flex: 1;
+    flex-direction: column;
+    font-size: 11px;
+    padding: 10px 4px;
+    text-align: center;
+  }
+  .ct-preview-label { display: none; }
+  .ct-main { padding: 16px; }
+  .ct-header h1 { font-size: 25px; }
+  .ct-products {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ct-product { padding: 14px; }
+  .ct-panel { padding: 16px; }
+  .ct-menu-item { flex-wrap: wrap; }
+}
+
+.ct-menu-item button.ct-remove {
+  color: #dc2626;
+  border-color: #fecaca;
+}
+
+.ct-menu-item button.ct-remove:hover {
+  background: #fef2f2;
+}
+
+.ct-menu-item button.ct-restore {
+  color: #15803d;
+  border-color: #bbf7d0;
+}
+
+.ct-menu-item button.ct-restore:hover {
+  background: #f0fdf4;
+}
+
+
+/* CR-002: Categorized menu management */
+
+.ct-menu-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 24px;
+}
+
+.ct-menu-heading h2 {
+  margin: 0;
+}
+
+.ct-menu-group {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  margin-bottom: 14px;
+  overflow: hidden;
+}
+
+.ct-menu-group summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 18px;
+  background: #f7f8f7;
+  cursor: pointer;
+  list-style: none;
+}
+
+.ct-menu-group summary::-webkit-details-marker {
+  display: none;
+}
+
+.ct-menu-group summary:hover {
+  background: #e8f5ec;
+}
+
+.ct-group-title {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  color: #15803d;
+}
+
+.ct-group-title small {
+  display: block;
+  color: #777;
+  margin-top: 5px;
+  font-size: 12px;
+}
+
+.ct-group-arrow {
+  font-size: 24px;
+  color: #666;
+  transition: transform .2s;
+}
+
+.ct-menu-group[open] .ct-group-arrow {
+  transform: rotate(180deg);
+}
+
+.ct-group-items {
+  padding: 0 18px;
+}
+
+.ct-group-items .ct-menu-item:last-child {
+  border-bottom: 0;
+}
+
+@media (max-width: 650px) {
+  .ct-menu-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .ct-group-items {
+    padding: 0 12px;
+  }
+}
