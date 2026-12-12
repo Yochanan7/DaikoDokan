@@ -48,7 +48,7 @@ class ProductSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Product
-        fields = ["id", "shop", "name", "price", "barcode", "opening_quantity"]
+        fields = ["id", "shop", "name", "price", "barcode", "menu_category", "opening_quantity"]
         # Optional barcode needs explicit validation rather than an implicit
         # required-field rule from a generated unique-together validator.
         validators = []
@@ -123,7 +123,7 @@ class ProductSerializer(serializers.ModelSerializer):
 
         updated_fields = []
 
-        for field in ("name", "price", "barcode"):
+        for field in ("name", "price", "barcode", "menu_category"):
 
             if field in validated_data:
                 setattr(instance, field, validated_data[field])
@@ -150,6 +150,10 @@ class BarcodeLookupSerializer(serializers.Serializer):
     barcode = serializers.CharField(max_length=64)
 
 
+class ShopFilterSerializer(serializers.Serializer):
+    shop = serializers.IntegerField(required=False, min_value=1, max_value=2**63 - 1)
+
+
 class SaleSerializer(serializers.ModelSerializer):
     class Meta:
         model = Sale
@@ -165,7 +169,7 @@ class SaleItemSerializer(serializers.ModelSerializer):
 class AnalyticsFilterSerializer(serializers.Serializer):
     start_date = serializers.DateField(required=False)
     end_date = serializers.DateField(required=False)
-    product_id = serializers.IntegerField(required=False, min_value=1)
+    product_id = serializers.IntegerField(required=False, min_value=1, max_value=2**63 - 1)
     shop = serializers.IntegerField(required=False, min_value=1, max_value=2**63 - 1)
 
     def validate(self, data):
@@ -193,8 +197,7 @@ class AnalyticsFilterSerializer(serializers.Serializer):
 
         return data
 
-class SaleFilterSerializer(serializers.Serializer):
-    shop = serializers.IntegerField(required=False, min_value=1)
+class SaleFilterSerializer(ShopFilterSerializer):
     start_date = serializers.DateField(required=False)
     end_date = serializers.DateField(required=False)
 
@@ -208,13 +211,21 @@ class SaleFilterSerializer(serializers.Serializer):
         return data
 
 class SaleItemInputSerializer(serializers.Serializer):
-    product = serializers.IntegerField(min_value=1)
+    product = serializers.IntegerField(min_value=1, max_value=2**63 - 1)
+    expected_unit_price = serializers.DecimalField(
+        max_digits=10, decimal_places=2, min_value=0, required=False,
+    )
 
     # Keep sale quantities consistent with inventory validation.
     quantity = StrictQuantityField(
         min_value=1,
         max_value=2147483647,
     )
+
+class PriceChanged(APIException):
+    status_code = 409
+    default_detail = "Catalog prices changed. Review the new total before confirming."
+
 
 class CheckoutConflict(APIException):
     status_code = 409
@@ -314,6 +325,15 @@ class SaleCreateSerializer(serializers.Serializer):
                     raise serializers.ValidationError(
                         {"items": "One or more products are unavailable."}
                     )
+
+                # Compare under the same product locks used to record the sale.
+                # A replay above must return the original, even if prices moved.
+                if any(
+                    "expected_unit_price" in item
+                    and item["expected_unit_price"] != products[item["product"]].price
+                    for item in items
+                ):
+                    raise PriceChanged({"detail": PriceChanged.default_detail, "code": "price_changed"})
 
                 sale = Sale.objects.create(shop=shop, checkout_id=checkout_id)
 

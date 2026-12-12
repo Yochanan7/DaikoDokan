@@ -49,6 +49,7 @@ class SalesAdminTest(TestCase):
         }), reverse("admin:sales_shop_changelist"))
         self.assertRedirects(self.client.post(product_url, {
             "name": "Updated Rice", "price": "101.00", "shop": self.other_shop.pk,
+            "barcode": "000013", "menu_category": "Meals",
             "stock_quantity": 100, "stock_tracking_started_at": "",
         }), reverse("admin:sales_product_changelist"))
 
@@ -57,6 +58,8 @@ class SalesAdminTest(TestCase):
         self.assertEqual(self.shop.name, "Updated Shop")
         self.assertEqual(self.shop.owner_id, self.owner.pk)
         self.assertEqual(self.product.name, "Updated Rice")
+        self.assertEqual(self.product.barcode, "000013")
+        self.assertEqual(self.product.menu_category, "Meals")
         self.assertEqual(str(self.product.price), "101.00")
         self.assertEqual(self.product.shop_id, self.shop.pk)
         self.assertEqual(self.product.stock_quantity, 8)

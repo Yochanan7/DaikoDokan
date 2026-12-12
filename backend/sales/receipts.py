@@ -82,7 +82,7 @@ class ReceiptSummarySerializer(serializers.Serializer):
 
 
 class ReceiptItemSerializer(serializers.Serializer):
-    name = serializers.CharField(source="product.name")
+    name = serializers.CharField(source="product_name")
     quantity = serializers.IntegerField()
     unit_price = serializers.DecimalField(max_digits=10, decimal_places=2)
     total = serializers.SerializerMethodField()
@@ -92,7 +92,7 @@ class ReceiptItemSerializer(serializers.Serializer):
 
 
 class ReceiptSerializer(ReceiptSummarySerializer):
-    shop_name = serializers.CharField(source="shop.name")
+    shop_name = serializers.CharField()
     items = ReceiptItemSerializer(source="receipt_items", many=True)
     total = serializers.SerializerMethodField()
 

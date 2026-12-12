@@ -7,6 +7,7 @@ from rest_framework.response import Response
 from .models import Shop, Product, Sale, SaleItem
 
 from .serializers import (
+    ShopFilterSerializer,
     ShopSerializer,
     ProductSerializer,
     BarcodeLookupSerializer,
@@ -80,6 +81,17 @@ class ShopDetailView(ShopListView, generics.RetrieveUpdateAPIView):
         return self.retrieve(request, *args, **kwargs)
 
 
+def visible_products(request):
+    products = Product.objects.all()
+    if not request.user.is_superuser:
+        products = products.filter(shop__owner=request.user)
+    filters = ShopFilterSerializer(data=request.query_params)
+    filters.is_valid(raise_exception=True)
+    if "shop" in filters.validated_data:
+        products = products.filter(shop_id=filters.validated_data["shop"])
+    return products
+
+
 # PRODUCT API
 class ProductListView(generics.ListCreateAPIView):
     serializer_class = ProductSerializer
@@ -95,10 +107,7 @@ class ProductListView(generics.ListCreateAPIView):
     ordering = ["id"]
 
     def get_queryset(self):
-        if self.request.user.is_superuser:
-            return Product.objects.all()
-
-        return Product.objects.filter(shop__owner=self.request.user)
+        return visible_products(self.request)
 
 
 class ProductDetailView(ProductListView, generics.RetrieveUpdateAPIView):
@@ -194,13 +203,18 @@ class SaleItemListView(generics.ListAPIView):
     def get_queryset(self):
         items = SaleItem.objects.filter(product__shop_id=F("sale__shop_id"))
 
-        if self.request.user.is_superuser:
-            return items
-
-        return items.filter(
-            sale__shop__owner=self.request.user,
-            product__shop__owner=self.request.user,
-        )
+        if not self.request.user.is_superuser:
+            items = items.filter(sale__shop__owner=self.request.user)
+        validator = SaleFilterSerializer(data=self.request.query_params)
+        validator.is_valid(raise_exception=True)
+        data = validator.validated_data
+        if "shop" in data:
+            items = items.filter(sale__shop_id=data["shop"])
+        if "start_date" in data:
+            items = items.filter(sale__sold_at__date__gte=data["start_date"])
+        if "end_date" in data:
+            items = items.filter(sale__sold_at__date__lte=data["end_date"])
+        return items
 
 
 class SaleItemDetailView(SaleItemListView, generics.RetrieveAPIView):
@@ -340,12 +354,7 @@ class InventoryBaseView(generics.GenericAPIView):
     serializer_class = InventorySerializer
 
     def get_queryset(self):
-        queryset = Product.objects.all().order_by("id")
-
-        if not self.request.user.is_superuser:
-            queryset = queryset.filter(shop__owner=self.request.user)
-
-        return queryset
+        return visible_products(self.request).order_by("id")
 
 
 # Allow shopkeepers to see their current inventory

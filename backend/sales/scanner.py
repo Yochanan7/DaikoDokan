@@ -62,6 +62,15 @@ def digest(token):
     return sha256(token.encode("utf-8")).hexdigest()
 
 
+def close_session_pairings(sender, request, user, **kwargs):
+    if request is None or user is None or not request.session.session_key:
+        return
+    ScannerPairing.objects.filter(
+        user=user, closed_at__isnull=True,
+        session_digest__in=["", digest(request.session.session_key)],
+    ).update(closed_at=timezone.now())
+
+
 def allowed_shops(user):
     return Shop.objects.all() if user.is_superuser else Shop.objects.filter(owner=user)
 
@@ -99,6 +108,7 @@ class ScannerPairingCreateView(WebScannerView):
         pairing = ScannerPairing.objects.create(
             user=request.user,
             shop=shop,
+            session_digest=digest(request.session.session_key or ""),
             claim_digest=digest(secret),
             expires_at=timezone.now() + CLAIM_TTL,
         )

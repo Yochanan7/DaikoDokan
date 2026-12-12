@@ -29,6 +29,8 @@ class Product(models.Model):
     )
 
     name = models.CharField(max_length=150)
+    # A blank category keeps retail-only items out of the quick-sale menu.
+    menu_category = models.CharField(max_length=60, blank=True, default="")
     price = models.DecimalField(
         max_digits=10,
         decimal_places=2,
@@ -103,6 +105,7 @@ class Product(models.Model):
 class Sale(models.Model):
     shop = models.ForeignKey(Shop, on_delete=models.CASCADE, related_name="sales")
 
+    shop_name = models.CharField(max_length=150, editable=False, blank=True, default="")
     sold_at = models.DateTimeField(default=timezone.now)
 
     external_reference = models.CharField(
@@ -124,6 +127,11 @@ class Sale(models.Model):
             ),
         ]
 
+    def save(self, *args, **kwargs):
+        if self._state.adding and self.shop_id:
+            self.shop_name = self.shop.name
+        super().save(*args, **kwargs)
+
     def __str__(self):
         return f"Sale #{self.id}"
 
@@ -133,6 +141,7 @@ class SaleItem(models.Model):
 
     product = models.ForeignKey(Product, on_delete=models.PROTECT)
 
+    product_name = models.CharField(max_length=150, editable=False, blank=True, default="")
     quantity = models.PositiveIntegerField()
     unit_price = models.DecimalField(max_digits=10, decimal_places=2)
 
@@ -156,6 +165,8 @@ class SaleItem(models.Model):
 
     def save(self, *args, **kwargs):
         self.full_clean()
+        if self._state.adding:
+            self.product_name = self.product.name
         super().save(*args, **kwargs)
 
     def __str__(self):
@@ -315,6 +326,7 @@ class ScannerPairing(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid4, editable=False)
     shop = models.ForeignKey(Shop, on_delete=models.CASCADE)
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    session_digest = models.CharField(max_length=64, blank=True, default="", editable=False)
     claim_digest = models.CharField(max_length=64, blank=True)
     device_digest = models.CharField(max_length=64, blank=True)
     expires_at = models.DateTimeField()

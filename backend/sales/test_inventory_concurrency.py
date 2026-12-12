@@ -1,6 +1,7 @@
 from concurrent.futures import ThreadPoolExecutor
 from decimal import Decimal
 from threading import Barrier
+from uuid import uuid4
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
@@ -57,7 +58,7 @@ class InventoryConcurrencyTest(TransactionTestCase):
 
     # Give each worker its own database connection
     # and API client to simulate independent cashiers.
-    def submit_sale(self, barrier, quantity):
+    def submit_sale(self, barrier, quantity, checkout_id):
 
         try:
             owner = User.objects.get(pk=self.owner.pk)
@@ -74,6 +75,7 @@ class InventoryConcurrencyTest(TransactionTestCase):
                 "/api/sales/",
                 {
                     "shop": self.shop.pk,
+                    **({"checkout_id": checkout_id} if checkout_id else {}),
                     "items": [
                         {
                             "product": self.product.pk,
@@ -92,7 +94,7 @@ class InventoryConcurrencyTest(TransactionTestCase):
             connections.close_all()
 
     # Execute two competing requests independently.
-    def run_concurrent_sales(self, quantity):
+    def run_concurrent_sales(self, quantity, checkout_id=None):
 
         barrier = Barrier(2)
 
@@ -102,12 +104,14 @@ class InventoryConcurrencyTest(TransactionTestCase):
                 self.submit_sale,
                 barrier,
                 quantity,
+                checkout_id,
             )
 
             second = executor.submit(
                 self.submit_sale,
                 barrier,
                 quantity,
+                checkout_id,
             )
 
             return [
@@ -172,3 +176,12 @@ class InventoryConcurrencyTest(TransactionTestCase):
         )
 
         self.assertEqual(movement_total, 2)
+
+    def test_two_confirmations_of_one_checkout_deduct_only_once(self):
+        results = self.run_concurrent_sales(8, str(uuid4()))
+        self.assertEqual(results, [201, 201])
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.stock_quantity, 2)
+        self.assertEqual(Sale.objects.count(), 1)
+        self.assertEqual(SaleItem.objects.count(), 1)
+        self.assertEqual(InventoryMovement.objects.filter(movement_type="sale").count(), 1)

@@ -111,3 +111,25 @@ class MobileInventoryTests(APITestCase):
         self.assertEqual(result.status_code, 409, result.data)
         self.assertEqual(self.client.get(url).data["count"], 0)
         self.assertFalse(self.product.inventory_movements.filter(movement_type="adjustment").exists())
+
+    def test_menu_category_and_filtered_lists_respect_shop_scope(self):
+        another = Shop.objects.create(owner=self.owner, name="Second", address="City")
+        Product.objects.create(shop=another, name="Other", price="1", menu_category="Drinks")
+        url = reverse("product-detail", args=[self.product.pk])
+        category = {"menu_category": "  Drinks  "}
+        result = self.client.patch(url, category, format="json")
+        self.assertEqual(result.data["menu_category"], "Drinks")
+        self.assertEqual(self.client.patch(url, {"menu_category": "a" * 61}, format="json").status_code, 400)
+        body = {"shop": self.shop.pk, "items": [{"product": self.product.pk, "quantity": 2}]}
+        self.assertEqual(self.client.post(reverse("sale-list"), body, format="json").status_code, 201)
+        for endpoint in ("product-list", "inventory-list", "saleitem-list"):
+            response = self.client.get(reverse(endpoint), {"shop": self.shop.pk})
+            self.assertEqual(len(response.data), 1)
+            self.assertEqual(self.client.get(reverse(endpoint), {"shop": self.foreign.pk}).data, [])
+        self.client.force_authenticate(self.other)
+        self.assertEqual(self.client.patch(url, category, format="json").status_code, 404)
+        self.client.force_authenticate(self.owner)
+        self.client.patch(url, {"menu_category": ""}, format="json")
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.menu_category, "")
+        self.assertEqual(self.product.stock_quantity, 3)

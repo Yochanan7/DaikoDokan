@@ -184,3 +184,15 @@ class MobileScannerAPITest(APITestCase):
         response = self.poll()
         self.assertEqual(response.data["status"], "closed")
         self.assertEqual(len(response.data["events"]), 1)
+
+    def test_log_out_revokes_only_pairings_from_that_browser_session(self):
+        self.client.force_authenticate(user=None)
+        self.client.force_login(self.owner)
+        self.create()
+        self.assertEqual(self.claim().status_code, 200)
+        other_browser = APIClient()
+        other_browser.force_login(self.owner)
+        other_browser.post(reverse("api_logout"), secure=True)
+        self.assertEqual(self.scan().status_code, 201)
+        self.client.post(reverse("api_logout"), secure=True)
+        self.assertEqual(self.scan().status_code, 410)

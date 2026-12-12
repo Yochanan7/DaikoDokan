@@ -59,7 +59,7 @@ class ProductAdmin(admin.ModelAdmin):
     def save_model(self, request, obj, form, change):
 
         if change:
-            obj.save(update_fields=["name", "price"])
+            obj.save(update_fields=["name", "price", "barcode", "menu_category"])
         else:
             super().save_model(request, obj, form, change)
 

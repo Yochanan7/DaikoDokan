@@ -155,3 +155,35 @@ class ReceiptAPITest(APITestCase):
         third = self.client.post(url, {}, format="json", secure=True).data["token"]
         self.assertEqual(self.client.delete(url, secure=True).status_code, 204)
         self.assertEqual(self.client.post(public, {"token": third}, format="json", secure=True).status_code, 404)
+
+    def test_renaming_catalog_and_shop_preserves_private_and_shared_receipts(self):
+        sale = self.create_sale(datetime(2026, 12, 10, tzinfo=KATHMANDU))
+        share = self.client.post(reverse("receipt-share", args=[sale.id]), {}, format="json", secure=True)
+        Shop.objects.filter(pk=self.shop.pk).update(name="New shop")
+        Product.objects.filter(pk=self.product.pk).update(name="Different product")
+        private = self.detail(sale)
+        public = self.client.post(
+            reverse("public-receipt"), {"token": share.data["token"]}, format="json", secure=True,
+        )
+        for response in (private, public):
+            self.assertEqual(response.data["shop_name"], "दाइको दोकान")
+            self.assertEqual(response.data["items"][0]["name"], "ताजा दूध")
+
+    def test_stale_price_requires_review_before_stock_or_sale_changes(self):
+        initialize_stock(self.owner, self.product.pk, 4)
+        line = {"product": self.product.pk, "quantity": 2, "expected_unit_price": "25.49"}
+        body = {"shop": self.shop.pk, "checkout_id": str(uuid4()), "items": [line]}
+        url = reverse("sale-list")
+        rejected = self.client.post(url, body, format="json")
+        self.assertEqual(rejected.status_code, 409)
+        self.assertEqual(rejected.data["code"], "price_changed")
+        self.assertFalse(Sale.objects.exists())
+        self.assertFalse(InventoryMovement.objects.filter(movement_type="sale").exists())
+        line["expected_unit_price"] = "25.50"
+        sale = self.client.post(url, body, format="json")
+        self.assertEqual(sale.status_code, 201)
+        Product.objects.filter(pk=self.product.pk).update(price="30.00")
+        self.assertEqual(self.client.post(url, body, format="json").data, sale.data)
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.stock_quantity, 2)
+        self.assertEqual(self.list().data["results"][0]["total"], "51.00")
