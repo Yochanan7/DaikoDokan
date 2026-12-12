@@ -1,5 +1,7 @@
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import IntegrityError, transaction
 from rest_framework import serializers
+from rest_framework.exceptions import APIException
 from .models import (
     Shop,
     Product,
@@ -8,13 +10,25 @@ from .models import (
     InventoryMovement,
 )
 
-from .inventory import deduct_stock, MAX_STOCK_QUANTITY
+from .inventory import deduct_stock, initialize_stock, MAX_STOCK_QUANTITY
 
 
 class ShopSerializer(serializers.ModelSerializer):
     class Meta:
         model = Shop
         fields = ["id", "name", "address", "created_at"]
+
+
+# Prevent automatic conversion of strings, decimals
+# and boolean values into inventory quantities.
+class StrictQuantityField(serializers.IntegerField):
+
+    def to_internal_value(self, data):
+
+        if type(data) is not int:
+            raise serializers.ValidationError("Quantity must be an integer.")
+
+        return super().to_internal_value(data)
 
 
 class ProductSerializer(serializers.ModelSerializer):
@@ -26,13 +40,15 @@ class ProductSerializer(serializers.ModelSerializer):
         min_value=0,
     )
 
+    opening_quantity = StrictQuantityField(min_value=0, max_value=MAX_STOCK_QUANTITY, required=False, write_only=True)
+
     barcode = serializers.CharField(
         max_length=64, required=False, allow_blank=True, allow_null=True,
     )
 
     class Meta:
         model = Product
-        fields = ["id", "shop", "name", "price", "barcode"]
+        fields = ["id", "shop", "name", "price", "barcode", "opening_quantity"]
         # Optional barcode needs explicit validation rather than an implicit
         # required-field rule from a generated unique-together validator.
         validators = []
@@ -49,15 +65,26 @@ class ProductSerializer(serializers.ModelSerializer):
         return matches.exists()
 
     def validate(self, attrs):
+        if self.instance is not None and "opening_quantity" in attrs:
+            raise serializers.ValidationError({"opening_quantity": "Use the existing inventory workflow to initialize stock."})
         shop = attrs.get("shop", self.instance.shop_id if self.instance else None)
         if self._barcode_exists(shop, attrs.get("barcode")):
             raise serializers.ValidationError({"barcode": self.duplicate_barcode_message})
         return attrs
 
     def create(self, validated_data):
+        opening = validated_data.pop("opening_quantity", None)
         try:
             with transaction.atomic():
-                return super().create(validated_data)
+                if opening is not None:
+                    # Acquire the parent lock before inserting a row with a shop foreign key.
+                    Shop.objects.select_for_update().get(pk=validated_data["shop"].pk)
+                product = super().create(validated_data)
+                if opening is not None:
+                    initialize_stock(self.context["request"].user, product.pk, opening)
+                return product
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError({"opening_quantity": exc.messages})
         except IntegrityError:
             if self._barcode_exists(validated_data.get("shop"), validated_data.get("barcode")):
                 raise serializers.ValidationError({"barcode": self.duplicate_barcode_message})
@@ -139,6 +166,7 @@ class AnalyticsFilterSerializer(serializers.Serializer):
     start_date = serializers.DateField(required=False)
     end_date = serializers.DateField(required=False)
     product_id = serializers.IntegerField(required=False, min_value=1)
+    shop = serializers.IntegerField(required=False, min_value=1, max_value=2**63 - 1)
 
     def validate(self, data):
         start_date = data.get("start_date")
@@ -179,18 +207,6 @@ class SaleFilterSerializer(serializers.Serializer):
 
         return data
 
-# Prevent automatic conversion of strings, decimals
-# and boolean values into inventory quantities.
-class StrictQuantityField(serializers.IntegerField):
-
-    def to_internal_value(self, data):
-
-        if type(data) is not int:
-            raise serializers.ValidationError("Quantity must be an integer.")
-
-        return super().to_internal_value(data)
-
-
 class SaleItemInputSerializer(serializers.Serializer):
     product = serializers.IntegerField(min_value=1)
 
@@ -200,8 +216,14 @@ class SaleItemInputSerializer(serializers.Serializer):
         max_value=2147483647,
     )
 
+class CheckoutConflict(APIException):
+    status_code = 409
+    default_detail = "This checkout was already recorded with different items."
+
+
 class SaleCreateSerializer(serializers.Serializer):
     shop = serializers.PrimaryKeyRelatedField(queryset=Shop.objects.none())
+    checkout_id = serializers.UUIDField(required=False)
     items = SaleItemInputSerializer(
         many=True,
         allow_empty=False,
@@ -267,6 +289,16 @@ class SaleCreateSerializer(serializers.Serializer):
                     raise serializers.ValidationError({"shop": "Shop is unavailable."})
 
                 items = validated_data["items"]
+                checkout_id = validated_data.get("checkout_id")
+                if checkout_id is not None:
+                    # The shop lock serializes confirmations, including retries.
+                    recorded = Sale.objects.filter(shop=shop, checkout_id=checkout_id).first()
+                    if recorded is not None:
+                        original = dict(recorded.items.values_list("product_id", "quantity"))
+                        attempted = {item["product"]: item["quantity"] for item in items}
+                        if original != attempted:
+                            raise CheckoutConflict()
+                        return recorded
 
                 products = {
                     product.pk: product
@@ -283,7 +315,7 @@ class SaleCreateSerializer(serializers.Serializer):
                         {"items": "One or more products are unavailable."}
                     )
 
-                sale = Sale.objects.create(shop=shop)
+                sale = Sale.objects.create(shop=shop, checkout_id=checkout_id)
 
                 for item in items:
                     product = products[item["product"]]
@@ -367,6 +399,7 @@ class StockInitializeSerializer(serializers.Serializer):
 # Require positive quantities because restocking
 # must increase the existing inventory balance.
 class StockRestockSerializer(serializers.Serializer):
+    operation_id = serializers.UUIDField(required=False)
 
     quantity = StrictQuantityField(
         min_value=1,
@@ -377,6 +410,7 @@ class StockRestockSerializer(serializers.Serializer):
 # Expose inventory history for auditing without
 # allowing clients to modify recorded movements.
 class InventoryMovementSerializer(serializers.ModelSerializer):
+    reason = serializers.CharField(source="stocktake.reason", default=None, read_only=True)
 
     class Meta:
         model = InventoryMovement
@@ -387,6 +421,8 @@ class InventoryMovementSerializer(serializers.ModelSerializer):
             "sale_item",
             "movement_type",
             "quantity_change",
+            "reason",
+            "supplier_invoice",
             "created_at",
         ]
 

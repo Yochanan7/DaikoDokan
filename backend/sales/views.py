@@ -412,6 +412,7 @@ class StockRestockView(InventoryBaseView):
                 request.user,
                 product.pk,
                 serializer.validated_data["quantity"],
+                operation_id=serializer.validated_data.get("operation_id"),
             )
 
         except DjangoValidationError as exc:
@@ -439,6 +440,6 @@ class InventoryMovementListView(
             pk=self.kwargs["pk"],
         )
 
-        return InventoryMovement.objects.filter(product=product).order_by(
+        return InventoryMovement.objects.filter(product=product).select_related("stocktake").order_by(
             "-created_at", "-id"
         )

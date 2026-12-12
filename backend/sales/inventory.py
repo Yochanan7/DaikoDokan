@@ -104,12 +104,25 @@ def initialize_stock(user, product_id, quantity):
 # Increase existing inventory while preserving
 # an auditable record of incoming stock.
 @transaction.atomic
-def restock_product(user, product_id, quantity):
+def restock_product(user, product_id, quantity, *, operation_id=None):
 
     validate_quantity(quantity)
 
     product = get_locked_product(user, product_id)
 
+    if operation_id is not None:
+        prior = InventoryMovement.objects.filter(product=product, operation_id=operation_id).first()
+        if prior is not None:
+            if prior.quantity_change != quantity or prior.movement_type != InventoryMovement.MovementType.RESTOCK:
+                raise ValidationError("This restock reference already recorded a different quantity.")
+            return product
+
+    return restock_locked_product(product, quantity, operation_id=operation_id)
+
+
+def restock_locked_product(product, quantity, *, operation_id=None, supplier_invoice=None):
+    """Record received stock after the caller locks the shop and product."""
+    validate_quantity(quantity)
     # Require a verified opening balance before
     # accepting additional inventory.
     if product.stock_quantity is None or product.stock_tracking_started_at is None:
@@ -131,6 +144,8 @@ def restock_product(user, product_id, quantity):
         product=product,
         movement_type=InventoryMovement.MovementType.RESTOCK,
         quantity_change=quantity,
+        operation_id=operation_id,
+        supplier_invoice=supplier_invoice,
     )
 
     return product

@@ -1,3 +1,5 @@
+from uuid import uuid4
+
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.conf import settings
@@ -108,12 +110,17 @@ class Sale(models.Model):
         null=True,
         blank=True,
     )
+    checkout_id = models.UUIDField(null=True, blank=True, editable=False)
 
     class Meta:
         constraints = [
             models.UniqueConstraint(
                 fields=["shop", "external_reference"],
                 name="unique_shop_sale_reference",
+            ),
+            models.UniqueConstraint(
+                fields=["shop", "checkout_id"],
+                name="unique_shop_checkout",
             ),
         ]
 
@@ -157,12 +164,51 @@ class SaleItem(models.Model):
 
 # Maintain a record of every inventory change so that
 # stock quantities can be explained and audited.
+class Stocktake(models.Model):
+    shop = models.ForeignKey(Shop, on_delete=models.PROTECT)
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    request_id = models.UUIDField(editable=False)
+    reason = models.CharField(max_length=255)
+    counts = models.JSONField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["shop", "request_id"], name="unique_shop_stocktake"),
+        ]
+
+
+class SupplierInvoice(models.Model):
+    shop = models.ForeignKey(Shop, on_delete=models.PROTECT)
+    submitted_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    capture_id = models.UUIDField(editable=False)
+    source_digest = models.CharField(max_length=64, editable=False)
+    ocr_text = models.TextField()
+    extracted = models.JSONField()
+    created_at = models.DateTimeField(auto_now_add=True)
+    invoice_identity = models.CharField(max_length=64, null=True, editable=False)
+    review_digest = models.CharField(max_length=64, blank=True, editable=False)
+    reviewed = models.JSONField(null=True)
+    confirmed_at = models.DateTimeField(null=True)
+    confirmed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, on_delete=models.PROTECT, related_name="confirmed_supplier_invoices",
+    )
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["shop", "capture_id"], name="unique_shop_invoice_capture"),
+            models.UniqueConstraint(fields=["shop", "source_digest"], name="unique_shop_invoice_source"),
+            models.UniqueConstraint(fields=["shop", "invoice_identity"], name="unique_shop_supplier_invoice"),
+        ]
+
+
 class InventoryMovement(models.Model):
 
     class MovementType(models.TextChoices):
         OPENING = "opening", "Opening Stock"
         RESTOCK = "restock", "Restock"
         SALE = "sale", "Sale"
+        ADJUSTMENT = "adjustment", "Stocktake adjustment"
 
     # Protect inventory history from accidental
     # deletion of the associated product.
@@ -190,6 +236,9 @@ class InventoryMovement(models.Model):
     # Use a signed integer because restocking increases
     # inventory while sales decrease inventory.
     quantity_change = models.IntegerField()
+    stocktake = models.ForeignKey(Stocktake, null=True, blank=True, on_delete=models.PROTECT)
+    operation_id = models.UUIDField(null=True, blank=True, editable=False)
+    supplier_invoice = models.ForeignKey(SupplierInvoice, null=True, blank=True, on_delete=models.PROTECT)
 
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -203,18 +252,25 @@ class InventoryMovement(models.Model):
                 condition=(
                     models.Q(
                         movement_type="opening",
+                        stocktake__isnull=True,
                         quantity_change__gte=0,
                         sale_item__isnull=True,
                     )
                     | models.Q(
                         movement_type="restock",
+                        stocktake__isnull=True,
                         quantity_change__gt=0,
                         sale_item__isnull=True,
                     )
                     | models.Q(
                         movement_type="sale",
+                        stocktake__isnull=True,
                         quantity_change__lt=0,
                         sale_item__isnull=False,
+                    )
+                    | (
+                        models.Q(movement_type="adjustment", stocktake__isnull=False, sale_item__isnull=True)
+                        & ~models.Q(quantity_change=0)
                     )
                 ),
                 name="inventory_movement_valid_change",
@@ -224,6 +280,17 @@ class InventoryMovement(models.Model):
             models.UniqueConstraint(
                 fields=["sale_item"],
                 name="unique_inventory_sale_item",
+            ),
+            models.UniqueConstraint(
+                fields=["product", "operation_id"],
+                name="unique_inventory_operation",
+            ),
+            models.UniqueConstraint(
+                fields=["product", "supplier_invoice"], name="unique_product_invoice_movement",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(supplier_invoice__isnull=True) | models.Q(movement_type="restock"),
+                name="supplier_invoice_restock_only",
             ),
         ]
 
@@ -242,3 +309,32 @@ class InventoryMovement(models.Model):
 
     def __str__(self):
         return f"{self.product} | " f"{self.movement_type} | " f"{self.quantity_change}"
+
+
+class ScannerPairing(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid4, editable=False)
+    shop = models.ForeignKey(Shop, on_delete=models.CASCADE)
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    claim_digest = models.CharField(max_length=64, blank=True)
+    device_digest = models.CharField(max_length=64, blank=True)
+    expires_at = models.DateTimeField()
+    last_seen_at = models.DateTimeField(null=True)
+    closed_at = models.DateTimeField(null=True)
+
+
+class ScannerEvent(models.Model):
+    pairing = models.ForeignKey(ScannerPairing, on_delete=models.CASCADE, related_name="events")
+    event_id = models.UUIDField()
+    barcode = models.CharField(max_length=64)
+
+    class Meta:
+        indexes = [models.Index(fields=["pairing", "id"], name="scanner_event_pair_cursor")]
+        constraints = [
+            models.UniqueConstraint(fields=["pairing", "event_id"], name="unique_scanner_event"),
+        ]
+
+
+class ReceiptShare(models.Model):
+    sale = models.OneToOneField(Sale, on_delete=models.CASCADE, related_name="public_share")
+    token_digest = models.CharField(max_length=64, unique=True)
+    expires_at = models.DateTimeField()

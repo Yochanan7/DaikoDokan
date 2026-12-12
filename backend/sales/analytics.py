@@ -5,7 +5,7 @@ from .models import SaleItem
 from datetime import timedelta
 
 
-def get_filtered_items(owner, start_date=None, end_date=None, product_id=None):
+def get_filtered_items(owner, start_date=None, end_date=None, product_id=None, shop=None):
     items = SaleItem.objects.filter(
         product__shop_id=F("sale__shop_id"),
     )
@@ -24,6 +24,9 @@ def get_filtered_items(owner, start_date=None, end_date=None, product_id=None):
 
     if product_id is not None:
         items = items.filter(product_id=product_id)
+
+    if shop is not None:
+        items = items.filter(sale__shop_id=shop)
 
     return items
 
