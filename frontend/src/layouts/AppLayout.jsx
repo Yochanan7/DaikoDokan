@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { NavLink, Outlet } from "react-router-dom";
-import { Store, LayoutDashboard, ChartNoAxesCombined, Package, Boxes, LogOut, ScanBarcode, ScanText, Settings } from "lucide-react";
+import { NavLink, Outlet, useLocation } from "react-router-dom";
+import { Store, LayoutDashboard, ChartNoAxesCombined, Package, Boxes, LogOut, ScanBarcode, ScanText, Settings, MoreHorizontal } from "lucide-react";
 import { useAuth } from "../auth/useAuth";
 import { Feedback } from "../components/Feedback";
 import { read } from "../services/business";
@@ -17,13 +17,29 @@ const navigation = [
   { name: "Settings", path: "/settings", icon: Settings },
 ];
 
+const mobileNavigation = [
+  { name: "Dashboard", path: "/", icon: LayoutDashboard, end: true },
+  { name: "Sale", path: "/record", icon: ScanBarcode },
+  { name: "Stock", path: "/inventory", icon: Package },
+];
+
+const moreNavigation = navigation.filter(({ path }) =>
+  ["/sales", "/catalog", "/invoices", "/settings"].includes(path)
+);
+
 export default function AppLayout() {
+  const location = useLocation();
   const { user, logout } = useAuth();
   const shops = useResource("shops/", read);
   const [selected, setSelected] = useState(null);
   const shop = shops.data?.find(({ id }) => id === selected) ?? shops.data?.[0];
   const [leaving, setLeaving] = useState(false);
   const [logoutError, setLogoutError] = useState(null);
+  const [moreOpenPath, setMoreOpenPath] = useState(null);
+  const moreOpen = moreOpenPath === location.pathname;
+  const moreActive = moreNavigation.some(({ path }) =>
+    location.pathname === path || location.pathname.startsWith(`${path}/`)
+  );
 
   async function leave() {
     setLeaving(true);
@@ -50,6 +66,36 @@ export default function AppLayout() {
           ))}
         </nav>
       </aside>
+
+      <nav className="mobile-navigation" aria-label="Mobile navigation">
+        {mobileNavigation.map(({ name, path, icon: Icon, end }) => (
+          <NavLink key={path} to={path} end={end} className="mobile-nav-link">
+            <Icon size={20} aria-hidden="true" /><span>{name}</span>
+          </NavLink>
+        ))}
+        <button
+          type="button"
+          className={`mobile-nav-link mobile-more-trigger${moreActive ? " active" : ""}`}
+          aria-expanded={moreOpen}
+          aria-controls="mobile-more-menu"
+          aria-current={moreActive ? "page" : undefined}
+          onClick={() => setMoreOpenPath(moreOpen ? null : location.pathname)}
+        >
+          <MoreHorizontal size={20} aria-hidden="true" /><span>More</span>
+        </button>
+        {moreOpen && (
+          <div className="mobile-more-menu" id="mobile-more-menu" aria-label="More pages">
+            {moreNavigation.map(({ name, path, icon: Icon }) => (
+              <NavLink key={path} to={path} className="mobile-more-link" onClick={() => setMoreOpenPath(null)}>
+                <Icon size={19} aria-hidden="true" /><span>{name}</span>
+              </NavLink>
+            ))}
+            <button type="button" className="mobile-more-link" onClick={() => { setMoreOpenPath(null); void leave(); }} disabled={leaving}>
+              <LogOut size={19} aria-hidden="true" /><span>{leaving ? "Signing out…" : "Sign out"}</span>
+            </button>
+          </div>
+        )}
+      </nav>
 
       <div className="app-content">
         <header className="app-header">

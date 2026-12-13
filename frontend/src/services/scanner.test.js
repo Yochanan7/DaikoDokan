@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyMobileScans, pairingLink } from "./scanner";
+import { applyMobileScans, pairingLink, scannerOrigin } from "./scanner";
 import { saleItems, saleTotal } from "./business";
 
 const blank = { id: 0, quantity: "1", product: "" };
@@ -12,6 +12,13 @@ describe("mobile scanner", () => {
     expect(pairingLink("https://shop.example", pairing)).toBe("https://shop.example/#scanner=pair-id.secret");
     expect(pairingLink("http://127.0.0.1:5173", pairing)).toBe("http://127.0.0.1:5173/#scanner=pair-id.secret");
     expect(() => pairingLink("http://192.0.2.5:5173", pairing)).toThrow(/HTTPS/);
+  });
+
+  it("uses an explicit public origin and rejects origins with paths or credentials", () => {
+    expect(scannerOrigin("https://internal.example", "https://phone.example")).toBe("https://phone.example");
+    expect(scannerOrigin("https://shop.example", "")).toBe("https://shop.example");
+    expect(() => scannerOrigin("https://shop.example", "https://phone.example/private")).toThrow(/only scheme/);
+    expect(() => scannerOrigin("https://shop.example", "http://phone.example")).toThrow(/HTTPS/);
   });
 
   it("adds products from a poll in order, increments intentional repeats, and produces the bill total", () => {

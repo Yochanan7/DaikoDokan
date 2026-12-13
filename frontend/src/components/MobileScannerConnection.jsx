@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { CircleAlert, Smartphone } from "lucide-react";
-import { closePairing, createPairing, pairingLink, readPairing } from "../services/scanner";
+import { closePairing, createPairing, pairingLink, readPairing, scannerOrigin } from "../services/scanner";
 import "./mobile-scanner.css";
 
 const terminal = new Set(["closed", "expired", "unavailable"]);
@@ -42,7 +42,7 @@ function PairingCode({ link }) {
     <div className="stack mobile-pairing-code">
       <p>Open Scan &amp; Sell and scan this QR code within five minutes.</p>
       {new URL(link).protocol === "http:" && (
-        <p>Local connection requires ADB reverse on port {new URL(link).port || 80}. Use hosted HTTPS across networks.</p>
+        <p>Loopback-only development is available on this device. Use one configured HTTPS origin for a phone on the network.</p>
       )}
       <canvas ref={canvas} width="240" height="240" aria-label="Mobile scanner pairing QR code" />
       <label>Pairing link<input value={link} readOnly onFocus={(event) => event.target.select()} /></label>
@@ -121,7 +121,7 @@ export default function MobileScannerConnection({ shop, onEvents }) {
     setBusy(true);
     setError("");
     try {
-      const origin = window.location.origin;
+      const origin = scannerOrigin(window.location.origin);
       // Validate the origin before creating a server-side pairing.
       pairingLink(origin, { id: "", claim_token: "" });
       const created = await createPairing(shop.id, controller.signal);

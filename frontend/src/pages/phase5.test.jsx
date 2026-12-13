@@ -123,7 +123,7 @@ describe("dashboard hierarchy", () => {
     }}><h2>Business insights</h2></Analytics>);
     const sections = [
       "Total sales revenue", "Best-selling product", "Highest-revenue product",
-      "Products by units sold", "Products by revenue", "Revenue contribution by product",
+      "Products by units sold", "Remaining stock by product", "Revenue contribution by product",
       "Daily revenue", "Previous-period comparison", "Business insights", "Sales report",
     ];
     const positions = sections.map((label) => html.indexOf(label));
@@ -132,7 +132,7 @@ describe("dashboard hierarchy", () => {
     expect(html.slice(positions[1], positions[2])).toContain("Tea");
     expect(html.slice(positions[2], positions[3])).toContain("Rice");
     expect(html.match(/bar-fill success/g)).toHaveLength(1);
-    expect(html.match(/bar-fill analytics/g)).toHaveLength(3);
+    expect(html.match(/bar-fill analytics/g)).toHaveLength(1);
     expect(html).not.toContain("bar-fill danger");
   });
 });

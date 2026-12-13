@@ -1,12 +1,25 @@
 import { apiRequest } from "./api";
 import { addScannedProduct } from "./business";
 
-export function pairingLink(origin, pairing) {
+function validateOrigin(origin) {
   const url = new URL(origin);
-  const local = (url.hostname === "localhost" || url.hostname === "127.0.0.1") && url.protocol === "http:";
+  const local = ["localhost", "127.0.0.1"].includes(url.hostname) && url.protocol === "http:";
   if (url.protocol !== "https:" && !local) {
     throw new Error("Open Daiko Dokan over HTTPS or on localhost to pair a mobile scanner.");
   }
+  if (url.username || url.password || url.search || url.hash || url.pathname !== "/") {
+    throw new Error("Configure Daiko Dokan with an origin containing only scheme, host and port.");
+  }
+  return url;
+}
+
+export function scannerOrigin(windowOrigin, configuredOrigin = import.meta.env.VITE_DAIKO_PUBLIC_ORIGIN) {
+  const configured = (configuredOrigin || "").trim();
+  return validateOrigin(configured || windowOrigin).origin;
+}
+
+export function pairingLink(origin, pairing) {
+  const url = validateOrigin(origin);
   url.hash = `scanner=${pairing.id}.${pairing.claim_token}`;
   return url.href;
 }
